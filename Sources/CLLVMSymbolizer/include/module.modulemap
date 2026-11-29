@@ -1,4 +1,6 @@
 module CLLVMSymbolizer {
     header "CLLVMSymbolizer.h"
     export *
+    link "c++"
+    link "z"
 }

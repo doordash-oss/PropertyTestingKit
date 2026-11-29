@@ -1,2 +1,5 @@
 PropertyTestingKit
 Copyright 2026 DoorDash, Inc.
+
+This package includes LLVM 20.1.8 in its DWARF symbolizer.
+See Vendor/CLLVMSymbolizer.xcframework/LLVM-LICENSE.txt for the LLVM license and notices.
