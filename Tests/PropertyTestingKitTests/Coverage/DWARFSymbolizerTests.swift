@@ -139,45 +139,32 @@ struct DWARFSymbolizerTests {
         }
     }
 
-    @Test("DWARFSymbolizer looks up real source location")
-    func testLookupRealFunction() async throws {
-        // Use dlsym to get a known function by name
-        // DWARFSymbolizer.lookup mangled name
-        let mangledName = "$s18PropertyTestingKit15DWARFSymbolizerC11findClosest7addressAA19DWARFSourceLocationVSgs6UInt64V_tF"
-
-        guard let funcAddr = dlsym(UnsafeMutableRawPointer(bitPattern: -2)!, mangledName) else {
-            print("Could not find symbol: \(mangledName)")
+    #if os(macOS)
+    @Test("DWARFSymbolizer looks up a Swift source location")
+    func testLookupRealFunction() throws {
+        let binaryPath = try #require(getBinaryPath())
+        guard let image = dlopen(binaryPath, RTLD_LAZY | RTLD_NOLOAD) else {
+            Issue.record("Could not open the test binary")
+            return
+        }
+        defer { dlclose(image) }
+        guard let address = dlsym(image, "testFunctionForSymbolication") else {
+            Issue.record("Could not find the Swift probe function")
             return
         }
 
-        // Get the binary path from dladdr on the SAME address we're looking up
-        var info = Dl_info()
-        guard dladdr(funcAddr, &info) != 0,
-              let saddr = info.dli_saddr,
-              let fname = info.dli_fname else {
-            Issue.record("Could not get address info")
-            return
-        }
-
-        let binaryPath = String(cString: fname)
-        print("Binary for DWARFSymbolizer: \(binaryPath)")
-
-        let symbolizer = try DWARFSymbolizer(path: binaryPath)
-
-        let runtimeAddress = UInt64(UInt(bitPattern: saddr))
+        // SwiftPM puts the dSYM beside the executable inside the test bundle.
+        let binaryName = URL(fileURLWithPath: binaryPath).lastPathComponent
+        let swiftPMDebugInfo = "\(binaryPath).dSYM/Contents/Resources/DWARF/\(binaryName)"
+        let debugInfoPath = FileManager.default.fileExists(atPath: swiftPMDebugInfo) ? swiftPMDebugInfo : binaryPath
+        let symbolizer = try DWARFSymbolizer(path: debugInfoPath)
+        let runtimeAddress = UInt64(UInt(bitPattern: address))
         let fileOffset = runtimeAddressToFileOffset(runtimeAddress, binaryPath: binaryPath)
-
-        print("findClosest runtime address: 0x\(String(runtimeAddress, radix: 16))")
-        print("findClosest file offset: 0x\(String(fileOffset, radix: 16))")
-
-        if let loc = await symbolizer.lookup(address: fileOffset) {
-            print("Found: \(loc.file):\(loc.line) - \(loc.function ?? "?")")
-            #expect(loc.line > 0, "Line number should be positive")
-            #expect(loc.file.contains("DWARFSymbolizer.swift"), "Should be in DWARFSymbolizer.swift, got: \(loc.file)")
-        } else {
-            print("No location found for findClosest - this should work!")
-        }
+        let location = try #require(symbolizer.lookup(address: fileOffset))
+        #expect(URL(fileURLWithPath: location.file).lastPathComponent == "DWARFSymbolizerTests.swift")
+        #expect(location.line > 0)
     }
+    #endif
 
     @Test("DWARFSymbolizer findClosest returns nearest entry")
     func testFindClosest() async throws {

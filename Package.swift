@@ -38,28 +38,9 @@ let package = Package(
             ]
         ),
 
-        // LLVM-based symbolizer for DWARF debug info parsing
-        .target(
+        .binaryTarget(
             name: "CLLVMSymbolizer",
-            path: "Sources/CLLVMSymbolizer",
-            publicHeadersPath: "include",
-            cxxSettings: [
-                .unsafeFlags([
-                    "-O3",  // Optimize even in debug builds
-                    "-I/opt/homebrew/opt/llvm/include",
-                    "-std=c++17",
-                    "-fno-exceptions",
-                    "-fno-rtti",
-                ]),
-            ],
-            linkerSettings: [
-                .unsafeFlags([
-                    "-L/opt/homebrew/opt/llvm/lib",
-                    "-Xlinker", "-rpath",
-                    "-Xlinker", "/opt/homebrew/opt/llvm/lib",
-                ]),
-                .linkedLibrary("LLVM"),
-            ]
+            path: "Vendor/CLLVMSymbolizer.xcframework"
         ),
 
         .target(

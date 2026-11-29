@@ -218,9 +218,7 @@ SWIFT_EXEC="$LOCAL_SWIFTC" \
   -Xswiftc -I"$SWIFTTESTING_BUILD/swift"
 ```
 
-**Important:**
-- The `-Xswiftc -I` flag is required to make our Testing module take precedence over Xcode's built-in Testing.framework.
-- `DEVELOPER_DIR` is required so clang++ (used to compile `CLLVMSymbolizer`) finds the SDK's C++ stdlib. Without it the build fails with `'type_traits' file not found`.
+The `-Xswiftc -I` flag makes our Testing module take precedence over Xcode's built-in Testing.framework.
 
 ### Convenience Script
 
@@ -258,10 +256,6 @@ This warning means the compiler is finding Xcode's Testing instead of ours. Ensu
 ### "type 'Issue' has no member 'onRecordCallback'"
 
 PropertyTestingKit uses `@_spi(ForToolsIntegrationOnly)` APIs that only exist in your modified swift-testing fork — not in stock `release/6.3`. Make sure your fork is checked out at `~/Documents/OpenSourceDev/swift-testing` (sibling of the swift checkout) before running Step 1. If you've already built against stock, re-run Step 1 after swapping the sibling — Step 1 will rebuild only swift-testing.
-
-### "'type_traits' file not found" when compiling CLLVMSymbolizer
-
-clang++ (Xcode-beta's) can't find the C++ stdlib without an `-isysroot`. Pass `DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer` to every build/test command (or `export` it for the shell). Don't `sudo xcode-select -s` system-wide.
 
 ### "cannot find 'Configuration' in scope"
 
