@@ -16,14 +16,13 @@ PropertyTestingKit brings coverage-guided fuzzing to Swift Testing:
 ## Requirements
 
 - macOS 26+ / iOS 26+
-- Xcode 26.6 with Swift 6.3.3, or later
-- LLVM 20 for the DWARF symbolizer. The default path is `/opt/homebrew/opt/llvm@20`. Set `LLVM_PREFIX` in the environment for SwiftPM or in the build settings for Xcode if your path is different.
+- Swift 6.3.3 or later
 
-Use the default Xcode toolchain to build and test the repository.
+Build and test the repository with SwiftPM.
 
 ```bash
-BENCHMARK_DISABLE_JEMALLOC=1 xcrun swift build
-BENCHMARK_DISABLE_JEMALLOC=1 xcrun swift test
+swift build
+swift test
 ```
 
 In Xcode, open `PropertyTestingKit.xcodeproj` and test the `PropertyTestingKit` scheme.
@@ -545,7 +544,7 @@ Your test target must be compiled with SanitizerCoverage flags. Add these to you
 Then run tests normally:
 
 ```bash
-xcrun swift test
+swift test
 ```
 
 Instrumentation is required: every strategy judges coverage, so an

@@ -2,7 +2,7 @@
 
 This guide explains how to build and use a local Swift toolchain that includes your modified swift-testing fork with `@_spi(ForToolsIntegrationOnly)` APIs exposed.
 
-For regular development, use the Xcode toolchain described in the [README](../README.md). Use this guide when you need to test changes to Swift or Swift Testing.
+For regular development, follow the Swift version and build instructions in the [README](../README.md). Use this guide when you need to test changes to Swift or Swift Testing.
 
 ## Prerequisites
 
