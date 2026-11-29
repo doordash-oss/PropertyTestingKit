@@ -58,12 +58,12 @@ public final class Corpus<each Input: Codable & Sendable>: @unchecked Sendable {
 
     /// All inputs in the corpus.
     public var inputs: [(repeat each Input)] {
-        entries.map(\.input)
+        entries.map { $0.input }
     }
 
     /// All signatures in the corpus.
     public var signatures: [SparseCoverage] {
-        entries.map(\.sparseCoverage)
+        entries.map { $0.sparseCoverage }
     }
 
     // MARK: - Adding Entries

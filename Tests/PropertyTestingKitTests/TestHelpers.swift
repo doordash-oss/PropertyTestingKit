@@ -46,7 +46,7 @@ func fuzzWithMaxIterations<each Input: MutatorProviding & Codable & Sendable>(
     filePath: StaticString = #filePath,
     function: StaticString = #function,
     line: Int = #line,
-    test: @escaping @Sendable ((repeat each Input)) async throws -> Void
+    test: @escaping @Sendable (repeat each Input) async throws -> Void
 ) async throws -> FuzzResult<repeat each Input> {
     let advancement = 10.0 / Double(maxIterations)
     let testClock = TestClock()
@@ -70,11 +70,11 @@ func fuzzWithMaxIterations<each Input: MutatorProviding & Codable & Sendable>(
             filePath: filePath,
             function: function,
             line: line,
-            test: { input in
+            test: { (input: repeat each Input) in
                 defer {
                     virtualTime.update { $0 += advancement }
                 }
-                try await test(input)
+                try await test(repeat each input)
             }
         )
     })
@@ -99,7 +99,7 @@ func fuzzEngineWithMaxIterations<each Input: MutatorProviding & Codable & Sendab
     config: FuzzEngineConfig? = nil,
     coverageStrategy: CoverageStrategy = .signatureMatch,
     additionalSeeds: [(repeat each Input)] = [],
-    test: @escaping @Sendable ((repeat each Input)) async throws -> Void
+    test: @escaping @Sendable (repeat each Input) async throws -> Void
 ) async -> FuzzResult<repeat each Input> {
     let advancement = 10.0 / Double(maxIterations)
     let testClock = TestClock()
@@ -133,7 +133,7 @@ func fuzzEngineWithMaxIterations<each Input: MutatorProviding & Codable & Sendab
         )
         // The engine runs exactly the seeds it's given — assemble the mutators' seed
         // values plus any caller-provided seeds, mirroring a fuzz campaign.
-        let seeds = mutatorSeeds(mutators) + additionalSeeds
+        let seeds = mutatorSeeds((repeat each mutators)) + additionalSeeds
         // Create default plugin processor (mutation handler)
         let processor = PluginProcessor(plugins: [FuzzPlugin<repeat each Input>.mutation()])
         let processSyncPlugins: @Sendable (
@@ -148,11 +148,11 @@ func fuzzEngineWithMaxIterations<each Input: MutatorProviding & Codable & Sendab
         ) async -> Void = { event, execute in
             await processor.processAsync(event: event, execute: execute)
         }
-        return await engine.run(seeds: seeds, processSyncPlugins: processSyncPlugins, processAsyncPlugins: processAsyncPlugins) { input in
+        return await engine.run(seeds: seeds, processSyncPlugins: processSyncPlugins, processAsyncPlugins: processAsyncPlugins) { (input: repeat each Input) in
             defer {
                 virtualTime.update { $0 += advancement }
             }
-            try await test(input)
+            try await test(repeat each input)
         }
     })
 }
@@ -172,7 +172,7 @@ func runFuzzWithMaxIterations<each Input: MutatorProviding & Codable & Sendable>
     parallelism: Int = 1,
     makeHandlers: @escaping @Sendable () -> [FuzzPlugin<repeat each Input>] = { [] },
     additionalSeeds: [(repeat each Input)] = [],
-    test: @escaping @Sendable ((repeat each Input)) async throws -> Void
+    test: @escaping @Sendable (repeat each Input) async throws -> Void
 ) async -> FuzzResult<repeat each Input> {
     let advancement = 10.0 / Double(maxIterations)
     let testClock = TestClock()
@@ -199,11 +199,11 @@ func runFuzzWithMaxIterations<each Input: MutatorProviding & Codable & Sendable>
             sourceFilePath: "PropertyTestingKitTests/TestHelpers.swift",
             line: 1,
             makeHandlers: makeHandlers,
-            test: { input in
+            test: { (input: (repeat each Input)) in
                 defer {
                     virtualTime.update { $0 += advancement }
                 }
-                try await test(input)
+                try await test(repeat each input)
             }
         )
     })
@@ -215,7 +215,7 @@ func runReplayWithMaxIterations<each Input: MutatorProviding & Codable & Sendabl
     maxIterations: Int,
     corpusDir: URL,
     makeHandlers: @escaping @Sendable () -> [AnalysisPlugin<repeat each Input>] = { [] },
-    test: @escaping @Sendable ((repeat each Input)) async throws -> Void
+    test: @escaping @Sendable (repeat each Input) async throws -> Void
 ) async -> FuzzResult<repeat each Input> {
     let advancement = 10.0 / Double(maxIterations)
     let testClock = TestClock()
@@ -237,11 +237,11 @@ func runReplayWithMaxIterations<each Input: MutatorProviding & Codable & Sendabl
             sourceFilePath: "PropertyTestingKitTests/TestHelpers.swift",
             line: 1,
             plugins: makeHandlers,
-            test: { input in
+            test: { (input: (repeat each Input)) in
                 defer {
                     virtualTime.update { $0 += advancement }
                 }
-                try await test(input)
+                try await test(repeat each input)
             }
         )
     })
@@ -271,7 +271,7 @@ func fuzzWithMaxIterations<each Input: Codable & Sendable>(
     filePath: StaticString = #filePath,
     function: StaticString = #function,
     line: Int = #line,
-    test: @escaping @Sendable ((repeat each Input)) async throws -> Void
+    test: @escaping @Sendable (repeat each Input) async throws -> Void
 ) async throws -> FuzzResult<repeat each Input> {
     let advancement = 10.0 / Double(maxIterations)
     let testClock = TestClock()
@@ -296,11 +296,11 @@ func fuzzWithMaxIterations<each Input: Codable & Sendable>(
             filePath: filePath,
             function: function,
             line: line,
-            test: { input in
+            test: { (input: repeat each Input) in
                 defer {
                     virtualTime.update { $0 += advancement }
                 }
-                try await test(input)
+                try await test(repeat each input)
             }
         )
     })

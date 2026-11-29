@@ -57,5 +57,5 @@ public func mutateOneRandomPosition<each Input>(
 ) -> (repeat each Input) {
     guard inputSize > 0 else { return input }
     let position = inputSize == 1 ? 0 : Int.random(in: 0..<inputSize, using: &rng)
-    return mutateOnePosition(input, position: position, rng: &rng, mutators: repeat each mutators)
+    return mutateOnePosition((repeat each input), position: position, rng: &rng, mutators: repeat each mutators)
 }

@@ -122,7 +122,9 @@ struct InstrumentationSeamTests {
             AnyScheduler(
                 requiredProbes: requiredProbes,
                 next: { self.next() },
-                observe: { self.observe($0, $1, source: $2) }
+                observe: { input, context, source in
+                    self.observe((repeat each input), context, source: source)
+                }
             )
         }
     }

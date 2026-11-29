@@ -43,43 +43,78 @@ func makeScheduleByteMutator(using seedRng: inout FastRNG) -> Mutator<[UInt8]> {
 // helpers here bridge between the user's pack `(repeat each Input)` and the
 // engine's extended pack at the public boundary.
 
-/// Strip the leading schedule-bytes element from an extended-pack fuzz result,
-/// producing a result over the user's input pack `(repeat each Input)`.
-///
-/// Failures and corpus entries carry the extended tuple `([UInt8], repeat each
-/// Input)`; this peels element 0 so callers never see the schedule bytes.
-func peelScheduleResult<each Input: Codable & Sendable>(
-    _ result: FuzzResult<[UInt8], repeat each Input>
-) -> FuzzResult<repeat each Input> {
-    let failures: [(input: (repeat each Input), error: Error, timeElapsed: TimeInterval, scheduleBytes: [UInt8]?)] =
-        result.failures.map { failure in
-            // Lift element 0 (the schedule that triggered the failure) onto the
-            // public `scheduleBytes` slot so the user can reproduce the interleaving.
-            (input: (repeat each failure.input.1), error: failure.error,
-             timeElapsed: failure.timeElapsed, scheduleBytes: failure.input.0)
-        }
+/// Split a schedule input without projecting a member from a mixed tuple.
+/// Swift 6.3 can iterate over the full pack, but cannot extract its pack tail.
+private func splitScheduleInput<each Extended, each Input>(
+    _ extended: (repeat each Extended),
+    inputTypes: repeat (each Input).Type
+) -> (bytes: [UInt8], input: (repeat each Input)) {
+    var values: [Any] = []
+    for value in repeat each extended {
+        values.append(value)
+    }
+    var iterator = values.makeIterator()
+    let bytes = nextTupleElement([UInt8].self, from: &iterator)
+    let input = (repeat nextTupleElement(each inputTypes, from: &iterator))
+    return (bytes, input)
+}
 
-    let entries: [CorpusEntry<repeat each Input>] = result.corpus.entries.map { entry in
-        // Peel element 0 (the schedule bytes) out of the input pack and surface
-        // it on the public `scheduleBytes` property, so callers see the user's
-        // own input via `entry.input` and the schedule via `entry.scheduleBytes`,
-        // exactly as before the flattening.
-        CorpusEntry<repeat each Input>(
-            input: repeat each entry.input.1,
-            scheduleBytes: entry.input.0,
+func peelScheduleResult<each Extended: Codable & Sendable, each Input: Codable & Sendable>(
+    _ result: FuzzResult<repeat each Extended>,
+    inputTypes: repeat (each Input).Type
+) -> FuzzResult<repeat each Input> {
+    let failures = result.failures.map { failure in
+        let extended = failure.input
+        let split = splitScheduleInput((repeat each extended), inputTypes: repeat each inputTypes)
+        return (input: split.input, error: failure.error,
+                timeElapsed: failure.timeElapsed, scheduleBytes: Optional(split.bytes))
+    }
+
+    let entries = result.corpus.entries.map { entry in
+        let extended = entry.input
+        let split = splitScheduleInput((repeat each extended), inputTypes: repeat each inputTypes)
+        let input = split.input
+        return CorpusEntry<repeat each Input>(
+            input: repeat each input,
+            scheduleBytes: split.bytes,
             sparseCoverage: entry.sparseCoverage,
             entryType: entry.entryType,
             failure: entry.failure
         )
     }
 
-    return FuzzResult<repeat each Input>(
-        corpus: CorpusSnapshot<repeat each Input>(
-            entries: entries
-        ),
+    return FuzzResult(
+        corpus: CorpusSnapshot(entries: entries),
         failures: failures,
         stats: result.stats,
-        wasRegression: result.wasRegression
+        wasRegression: result.wasRegression,
+        campaignStopRequested: result.campaignStopRequested
+    )
+}
+
+private struct ScheduleCallbacks<each Extended: Sendable> {
+    let test: @Sendable ((repeat each Extended)) async throws -> Void
+    let extractBytes: @Sendable ((repeat each Extended)) -> [UInt8]?
+    let makePlugins: @Sendable () -> [FuzzPlugin<repeat each Extended>]
+}
+
+private func makeScheduleCallbacks<each Extended: Sendable, each Input: Sendable>(
+    extendedTypes: repeat (each Extended).Type,
+    test: @escaping @Sendable ((repeat each Input)) async throws -> Void
+) -> ScheduleCallbacks<repeat each Extended> {
+    ScheduleCallbacks(
+        test: { extended in
+            let split = splitScheduleInput((repeat each extended), inputTypes: repeat (each Input).self)
+            let input = split.input
+            try await test((repeat each input))
+        },
+        extractBytes: { extended in
+            for value in repeat each extended {
+                return value as? [UInt8]
+            }
+            return nil
+        },
+        makePlugins: { [] }
     )
 }
 
@@ -88,7 +123,7 @@ func peelScheduleResult<each Input: Codable & Sendable>(
 /// Delegates to the coordinator's `runFuzz` over the extended pack with the
 /// schedule mutator prepended as element 0, so schedule bytes are generated,
 /// mutated, stored, and persisted by the same persistence/parallelism machinery
-/// as user inputs. The element-0 extractor (`{ $0.0 }`) is threaded to the engine
+/// as user inputs. The schedule byte extractor is threaded to the engine
 /// so each execution is wrapped in `ScheduleController.run`; the user's `test` is
 /// invoked with only its own tail via a peel wrapper. The result is peeled back
 /// to the user's pack, surfacing the schedule via `CorpusEntry.scheduleBytes`.
@@ -98,7 +133,7 @@ func peelScheduleResult<each Input: Codable & Sendable>(
 ///
 /// - Note: custom bus plugins are not applied to scheduled runs; the
 ///   scheduler passes through (it drives mutation over the extended pack).
-func runFlattenedSchedule<each Input: Codable & Sendable>(
+func makeScheduledRun<each Input: Codable & Sendable>(
     mutators: (repeat Mutator<each Input>),
     seeds: [(repeat each Input)],
     corpusDir: URL,
@@ -112,7 +147,7 @@ func runFlattenedSchedule<each Input: Codable & Sendable>(
     sourceFilePath: String,
     line: Int,
     test: @escaping @Sendable ((repeat each Input)) async throws -> Void
-) async -> FuzzResult<repeat each Input> {
+) -> () async -> FuzzResult<repeat each Input> {
     @Dependency(\.fastRNG) var fastRNG
     var seedRng = fastRNG
 
@@ -126,21 +161,20 @@ func runFlattenedSchedule<each Input: Codable & Sendable>(
         extendedSeeds.append((bytes, repeat each seed))
     }
 
-    // Peel wrapper: feed only the user's tail to the user's test.
-    let peelTest: @Sendable (([UInt8], repeat each Input)) async throws -> Void = { extended in
-        try await test((repeat each extended.1))
-    }
+    let callbacks = makeScheduleCallbacks(
+        extendedTypes: [UInt8].self, repeat (each Input).self,
+        test: test
+    )
 
-    // Run over the extended pack through the coordinator. The schedule mutator is
-    // prepended as element 0; the extractor reads it back to drive
-    // `ScheduleController.run`. To the engine, element 0 is just a normal input
-    // element — it is persisted as one (no separate schedule-bytes flag).
-    let extendedResult = await runFuzz(
+    // Prepare the extended pack before entering an async call. Swift 6.3
+    // can free mixed-pack temporaries in the wrong order after suspension.
+    return makeScheduleCampaign(
         mutators: (scheduleByteMutator, repeat each mutators),
-        userSeeds: extendedSeeds,
+        seeds: extendedSeeds,
+        callbacks: callbacks,
+        inputTypes: repeat (each Input).self,
         corpusDir: corpusDir,
         persistence: persistence,
-        parallelism: 1,
         duration: duration,
         verbose: verbose,
         coverageStrategy: coverageStrategy,
@@ -148,11 +182,45 @@ func runFlattenedSchedule<each Input: Codable & Sendable>(
         projectPath: projectPath,
         sourceFileID: sourceFileID,
         sourceFilePath: sourceFilePath,
-        line: line,
-        scheduleBytesExtractor: { $0.0 },
-        makeHandlers: { [] },
-        test: peelTest
+        line: line
     )
+}
 
-    return peelScheduleResult(extendedResult)
+private func makeScheduleCampaign<each Extended: Codable & Sendable, each Input: Codable & Sendable>(
+    mutators: (repeat Mutator<each Extended>),
+    seeds: [(repeat each Extended)],
+    callbacks: ScheduleCallbacks<repeat each Extended>,
+    inputTypes: repeat (each Input).Type,
+    corpusDir: URL,
+    persistence: CorpusPersistence,
+    duration: Duration,
+    verbose: Bool,
+    coverageStrategy: CoverageStrategy,
+    scheduler: any SchedulerFactory,
+    projectPath: String?,
+    sourceFileID: String,
+    sourceFilePath: String,
+    line: Int
+) -> () async -> FuzzResult<repeat each Input> {
+    {
+        let result = await runFuzz(
+            mutators: (repeat each mutators),
+            userSeeds: seeds,
+            corpusDir: corpusDir,
+            persistence: persistence,
+            parallelism: 1,
+            duration: duration,
+            verbose: verbose,
+            coverageStrategy: coverageStrategy,
+            scheduler: scheduler,
+            projectPath: projectPath,
+            sourceFileID: sourceFileID,
+            sourceFilePath: sourceFilePath,
+            line: line,
+            scheduleBytesExtractor: callbacks.extractBytes,
+            makeHandlers: callbacks.makePlugins,
+            test: callbacks.test
+        )
+        return peelScheduleResult(result, inputTypes: repeat each inputTypes)
+    }
 }

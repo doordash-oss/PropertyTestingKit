@@ -132,7 +132,7 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
         // input element 0, and `peelScheduleResult` lifts it onto this slot for the
         // user-facing result (mirroring how corpus entries are handled).
         failures.append(
-            (input: input, error: error, timeElapsed: startTime.distance(to: dateClient.now()), scheduleBytes: nil))
+            (input: (repeat each input), error: error, timeElapsed: startTime.distance(to: dateClient.now()), scheduleBytes: nil))
     }
 
     struct FuzzStateMachineResult {
@@ -169,13 +169,9 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
         var iterationCount = 0
         var generatedCount = 0
 
-        // Wrap entire loop in issue capture context to avoid per-iteration TaskLocal overhead.
-        await withIssueCaptureContext { issueCaptureContext in
-            let testWithIssueCapture = Self.captureIssues(
-                context: issueCaptureContext,
-                sourceLocation: config.sourceLocation,
-                test: test
-            )
+        // Keep the probes installed for the duration of the fuzz loop.
+        do {
+            let testWithIssueCapture = Self.captureIssues(test: test)
 
             // Install a probe for each key some active scheduler requires —
             // matching the injected providers by key, so the engine never names
@@ -253,7 +249,7 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
                             mutantsRunCount += 1
                         }
                     }
-                    let currentScheduleBytes: [UInt8]? = scheduleBytesExtractor(input)
+                    let currentScheduleBytes: [UInt8]? = scheduleBytesExtractor((repeat each input))
 
                     // Inputs still queued after taking this one. A plugin can use
                     // `queueCount == 0` to detect that the queue has drained — e.g. to
@@ -277,16 +273,16 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
                             try await ScheduleController.run(
                                 scheduleBytes: bytes
                             ) {
-                                try await testWithIssueCapture(input)
+                                try await testWithIssueCapture((repeat each input))
                             }
                         } else {
-                            try await testWithIssueCapture(input)
+                            try await testWithIssueCapture((repeat each input))
                         }
                     } catch is CancellationError {
                         // Allow clean exit on cancellation
                         break
                     } catch {
-                        recordFailure(input: input, error: error)
+                        recordFailure(input: (repeat each input), error: error)
                         failureRecorded = true
                     }
 
@@ -303,9 +299,9 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
                     // in the corpus — or nil to retain nothing. The engine names
                     // no signal and owns no pool: it only persists the corpus
                     // entry (the result/dedup/cross-engine-merge store).
-                    if let signature = scheduler.observe(input, execContext, source) {
+                    if let signature = scheduler.observe((repeat each input), execContext, source) {
                         corpus.mergeCoverageAndAdd(
-                            input: input,
+                            input: (repeat each input),
                             scheduleBytes: currentScheduleBytes,
                             sparse: signature
                         )
@@ -319,7 +315,7 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
                     processSyncPlugins(
                         .iteration(
                             .init(
-                                input: input,
+                                input: (repeat each input),
                                 scheduleBytes: currentScheduleBytes,
                                 queueCount: queueCount,
                                 executionContext: execContext,
@@ -333,7 +329,7 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
                         await processAsyncPlugins(
                             .failureFound(
                                 .init(
-                                    input: input,
+                                    input: (repeat each input),
                                     scheduleBytes: currentScheduleBytes,
                                     test: testWithIssueCapture,
                                     sourceLocation: sourceLocation,
@@ -405,19 +401,12 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
     }
 
     /// Takes a test case and throws an error if any expectations failed.
-    /// Uses lightweight issue detection to intercept `#expect` failures without
-    /// the overhead of `withKnownIssue`.
-    ///
-    /// This version uses batched issue capture context to avoid per-iteration
-    /// TaskLocal overhead (~12s savings over millions of iterations).
     private static func captureIssues(
-        context: IssueCaptureContext,
-        sourceLocation: SourceLocation,
         test: @escaping @Sendable ((repeat each Input)) async throws -> Void
     ) -> @Sendable ((repeat each Input)) async throws -> Void {
         { input in
-            try await context.captureIssue {
-                try await test(input)
+            try await captureIssue {
+                try await test((repeat each input))
             }
         }
     }
@@ -456,9 +445,10 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
             // mutation is unified with input mutation.
             // Each mutant carries the action's originID so iteration events can
             // report the lineage back to the emitting plugin.
+            let input = mutationAction.input
             let mutants = (0..<config.mutationBurstLength).map { _ in
                 mutateOneRandomPosition(
-                    mutationAction.input,
+                    (repeat each input),
                     inputSize: inputSize,
                     rng: &fastRNG,
                     mutators: repeat each mutators
@@ -467,8 +457,9 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
             enqueuePending(mutants, parent: mutationAction.originID)
 
         case .submitToCorpus(let corpusAction):
+            let input = corpusAction.input
             addToCorpus(
-                corpusAction.input,
+                (repeat each input),
                 scheduleBytes: corpusAction.scheduleBytes,
                 sparse: corpusAction.sparseCoverage,
                 type: corpusAction.entryType,
@@ -496,7 +487,7 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
         _ input: (repeat each Input), scheduleBytes: [UInt8]? = nil, sparse: SparseCoverage,
         type: CorpusEntryType, failureInfo: FailureInfo?
     ) {
-        corpus.add(input: input, scheduleBytes: scheduleBytes, sparse: sparse, entryType: type, failure: failureInfo)
+        corpus.add(input: (repeat each input), scheduleBytes: scheduleBytes, sparse: sparse, entryType: type, failure: failureInfo)
     }
 
 }

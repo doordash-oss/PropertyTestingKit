@@ -1,7 +1,17 @@
 // swift-tools-version: 6.2
 // The swift-tools-version declares the minimum version of Swift required to build this package.
 
+import Foundation
 import PackageDescription
+
+// SwiftPM supplies the selected SDK path when launched through xcrun.
+let benchmarkLinkerSettings: [LinkerSetting] = ProcessInfo.processInfo.environment["SDKROOT"].map { sdk in
+    let developerDirectory = URL(fileURLWithPath: sdk)
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+    let frameworks = developerDirectory.appendingPathComponent("Library/Frameworks").path
+    return [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", frameworks])]
+} ?? []
 
 let package = Package(
     name: "PropertyTestingKit",
@@ -82,6 +92,10 @@ let package = Package(
                 .product(name: "Dependencies", package: "swift-dependencies"),
                 .product(name: "DequeModule", package: "swift-collections"),
                 .product(name: "Atomics", package: "swift-atomics"),
+            ],
+            swiftSettings: [
+                // Swift 6.3 crashes when CMO serializes pack conformances.
+                .unsafeFlags(["-disable-cmo"], .when(configuration: .release))
             ]
         ),
 
@@ -225,13 +239,7 @@ package.targets += [
                 "-sanitize-coverage=edge,pc-table"
             ])
         ],
-        linkerSettings: [
-            // Add rpath for Testing.framework from Xcode (needed for local toolchain)
-            .unsafeFlags([
-                "-Xlinker", "-rpath",
-                "-Xlinker", "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks"
-            ])
-        ],
+        linkerSettings: benchmarkLinkerSettings,
         plugins: [
             .plugin(name: "BenchmarkPlugin", package: "package-benchmark")
         ]
@@ -250,13 +258,7 @@ package.targets += [
                 "-sanitize-coverage=edge,pc-table"
             ])
         ],
-        linkerSettings: [
-            // Add rpath for Testing.framework from Xcode (needed for local toolchain)
-            .unsafeFlags([
-                "-Xlinker", "-rpath",
-                "-Xlinker", "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks"
-            ])
-        ],
+        linkerSettings: benchmarkLinkerSettings,
         plugins: [
             .plugin(name: "BenchmarkPlugin", package: "package-benchmark")
         ]

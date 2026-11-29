@@ -401,31 +401,24 @@ struct PathTrieReuseTest {
     }
 
     @Test("PathTrie identifies repeated path as non-unique after reset")
-    func trieResetPreservesTerminals() {
-        // The PRODUCTION .pathTrie engine: evaluate judges-and-marks the
-        // run's path; resetCoverage rewinds the cursor but keeps terminals.
-        let ctx = SanCovCounters.beginMeasurement()
-        let evaluator: CoverageEvaluator = CoverageStrategy.pathTrie.makeEvaluator()
-        evaluator.setup?(ctx)
-        let coverageClient = CoverageCountersClient.liveValue
-        let corpus = Corpus<Int>()
+    func trieResetPreservesTerminals() throws {
+        let engine = CoverageStrategy.pathTrie.makeEngine()
+        let record = try #require(engine.onEdge)
+        let reset = try #require(engine.onReset)
+        let context = SanCovCounters.MeasurementContext.testInstance()
+        defer { SanCovCounters.endMeasurement(context) }
+        let coverage = CoverageView(context: context, client: .liveValue)
 
-        // Run 1: first path should be unique
-        Self.stableCode()
-        let firstUnique = evaluator.evaluate(ctx, coverageClient) != nil
-        print("Run 1: isUnique=\(firstUnique)")
-        #expect(firstUnique, "First run should always be unique")
-
-        // Reset for run 2
-        SanCovCounters.resetCoverage(ctx)
-
-        // Run 2: same code, same path — should NOT be unique
-        Self.stableCode()
-        let secondUnique = evaluator.evaluate(ctx, coverageClient) != nil
-        print("Run 2: isUnique=\(secondUnique)")
-        #expect(!secondUnique, "Second run with identical code should NOT be unique — trie should recognize the path")
-
-        SanCovCounters.endMeasurement(ctx)
+        // Pass a fixed edge stream to the strategy. Test code also produces
+        // coverage edges, which can differ between test runners.
+        let results = (0..<2).map { _ in
+            reset()
+            for edge: UInt32 in [1, 2, 3] {
+                record(edge, true)
+            }
+            return engine.decide(coverage)
+        }
+        #expect(results == [true, false])
     }
 
     @Test("PathTrie identifies repeated scheduled path as non-unique")

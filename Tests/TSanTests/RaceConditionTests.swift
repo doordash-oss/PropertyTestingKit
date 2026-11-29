@@ -85,7 +85,7 @@ struct FuzzEngineRaceTests {
                     let config = FuzzEngineConfig(
                         verbose: false
                     )
-                    let engine = FuzzEngine(mutators: Int.defaultMutator, config: config)
+                    let engine = FuzzEngine<Int>(mutators: Int.defaultMutator, config: config)
 
                     // Create default plugin processor (mutation handler)
                     let processor = PluginProcessor(plugins: [FuzzPlugin<Int>.mutation()])
@@ -102,7 +102,7 @@ struct FuzzEngineRaceTests {
                         await processor.processAsync(event: event, execute: execute)
                     }
 
-                    _ = try await engine.run(seeds: mutatorSeeds(Int.defaultMutator), processSyncPlugins: processSyncPlugins, processAsyncPlugins: processAsyncPlugins) { (input: Int) in
+                    let test: @Sendable (Int) async throws -> Void = { input in
                         // Simple test that doesn't fail
                         // Use overflow operators to avoid arithmetic overflow crashes
                         // when fuzzer generates extreme Int values
@@ -112,6 +112,12 @@ struct FuzzEngineRaceTests {
                         }
                         _ = sum
                     }
+                    _ = await engine.run(
+                        seeds: mutatorSeeds(Int.defaultMutator),
+                        processSyncPlugins: processSyncPlugins,
+                        processAsyncPlugins: processAsyncPlugins,
+                        test: test
+                    )
                 }
             }
 

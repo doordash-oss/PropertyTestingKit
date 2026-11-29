@@ -34,10 +34,8 @@ private struct GenerativeOnlyFactory: SchedulerFactory {
             requiredProbes: [],
             next: {
                 var rng = FastRNG()
-                return ScheduledInput(
-                    input: generateInput(rng: &rng, mutators: repeat each mutators),
-                    poolParentID: nil
-                )
+                let input = generateInput(rng: &rng, mutators: repeat each mutators)
+                return ScheduledInput(input: (repeat each input), poolParentID: nil)
             },
             observe: { _, _, _ in nil }
         )

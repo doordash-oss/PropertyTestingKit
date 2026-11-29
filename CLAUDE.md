@@ -7,8 +7,8 @@
 - The project needs to be operational from both the command line and Xcode.
 
 ## Building
-- Do not build this project with system swift. Use the build script found in the scripts directory. It builds this project using a patched swift toolchain that fixes issues with parameter packs.
-- You can build with `./scripts/build-local-toolchain.sh`
+- Use the Swift compiler from Xcode 26.6 or later. Set `LLVM_PREFIX` if LLVM 20 is installed at a different path.
+- Build with `BENCHMARK_DISABLE_JEMALLOC=1 xcrun swift build`.
 
 ## Debugging
 - If you're debugging a crash, you will not be able to do so without identifying the stack trace. Use `lldb` to get the stack trace and then use `bt` to print it.
@@ -17,7 +17,7 @@
 ## Testing
 - When testing, write the full output to a file and then analyze it. Do not use `head` or `tail` during the test run. You will lose information that may be useful for debugging.
 - We do not care about logic in our mock dependencies. Most of the time methods should be replaced with spies.
-- You can test with `./scripts/build-local-toolchain.sh test` and if you want to run the main test suite, use `./scripts/build-local-toolchain.sh --filter "PropertyTestingKitTests"`
+- Run the suite with `BENCHMARK_DISABLE_JEMALLOC=1 xcrun swift test`. Use `--filter PropertyTestingKitTests` to run the main suite.
 - You can try to find flaky tests by running `./scripts/test-until-failure.sh PropertyTestingKitTests 100` which will run the `PropertyTestingKitTests` target 100 times until it fails.
   - The test-until-failure script places output in `/tmp/test-failure-run{N}.log`. Look for failures there.
 - The test filter uses the method name, not the human readable name.

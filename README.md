@@ -16,7 +16,17 @@ PropertyTestingKit brings coverage-guided fuzzing to Swift Testing:
 ## Requirements
 
 - macOS 26+ / iOS 26+
-- Swift 6.3+
+- Xcode 26.6 with Swift 6.3.3, or later
+- LLVM 20 for the DWARF symbolizer. The default path is `/opt/homebrew/opt/llvm@20`. Set `LLVM_PREFIX` in the environment for SwiftPM or in the build settings for Xcode if your path is different.
+
+Use the default Xcode toolchain to build and test the repository.
+
+```bash
+BENCHMARK_DISABLE_JEMALLOC=1 xcrun swift build
+BENCHMARK_DISABLE_JEMALLOC=1 xcrun swift test
+```
+
+In Xcode, open `PropertyTestingKit.xcodeproj` and test the `PropertyTestingKit` scheme.
 
 ## Installation
 
@@ -63,6 +73,8 @@ import PropertyTestingKit
     }
 }
 ```
+
+Pass each test input as a separate closure parameter. If a function takes a tuple, call it from the closure with the inputs grouped into a tuple. Swift Testing issues that reach the fuzzer become counterexamples. An inner `withKnownIssue` can handle an issue before it reaches the fuzzer.
 
 **How it works:**
 1. Starts with seed values (yours + type defaults from `MutatorProviding.defaultMutator`)
@@ -508,14 +520,10 @@ Schedule control takes that decision away from the runtime and gives it to the f
    assertions is a concrete schedule — saved to the corpus and **replayed deterministically**,
    so a once-in-a-thousand race becomes a test that fails the same way every time.
 
-Everything outside your test's tasks runs untouched. Practically: the interleaving is treated
-as just more fuzzed input (so it's mutated, persisted, and replayed like any input, while your
-`test` closure still receives only its own `(repeat each Input)`); `parallelism` is forced to 1
-since the schedule itself now controls ordering; and the default `corpusMutation` plugin is used
-(custom `plugins` are not applied to scheduled runs). Coverage strategies — built-in or
-[custom](#coverage-strategies) — apply unchanged: the interleaving is judged by the same
-decision as any other input. The machinery lives in the separate `ScheduleControl` module,
-which `scheduleFuzzing: true` wires into the fuzz loop for you.
+Schedule bytes are generated, saved, and replayed with the test inputs. The test
+closure receives its declared inputs. A scheduled run uses one engine, the selected
+mutation scheduler and coverage strategy, and an empty list of event plugins.
+The `ScheduleControl` module controls the order in which tasks run.
 
 ### Building with Coverage
 
@@ -527,6 +535,7 @@ Your test target must be compiled with SanitizerCoverage flags. Add these to you
     dependencies: ["PropertyTestingKit"],
     swiftSettings: [
         .unsafeFlags([
+            "-sanitize=undefined",
             "-sanitize-coverage=edge,pc-table"
         ])
     ]
@@ -536,7 +545,7 @@ Your test target must be compiled with SanitizerCoverage flags. Add these to you
 Then run tests normally:
 
 ```bash
-swift test
+xcrun swift test
 ```
 
 Instrumentation is required: every strategy judges coverage, so an

@@ -50,7 +50,7 @@ struct FlattenedScheduleTests {
             wasRegression: false
         )
 
-        let peeled = peelScheduleResult(extended)
+        let peeled = peelScheduleResult(extended, inputTypes: Int.self, String.self)
 
         // Corpus entry: input peeled to (Int, String), schedule bytes surfaced.
         try #require(peeled.corpus.entries.count == 1)
@@ -104,6 +104,49 @@ struct FlattenedScheduleTests {
         let (bytes, value) = reloaded.entries[0].input
         #expect(bytes == schedule, "schedule bytes must round-trip as input element 0")
         #expect(value == 42, "user input must be recovered intact")
+    }
+
+    @Test func peelsUserBytesAndAnOptionalValue() throws {
+        let entry = CorpusEntry<[UInt8], [UInt8], Int?>(
+            input: [1, 2], [3, 4], nil,
+            sparseCoverage: SparseCoverage()
+        )
+        let result = FuzzResult(
+            corpus: CorpusSnapshot(entries: [entry]),
+            failures: [],
+            stats: FuzzResult<[UInt8], [UInt8], Int?>.empty.stats,
+            wasRegression: true
+        )
+
+        let peeled = peelScheduleResult(result, inputTypes: [UInt8].self, Int?.self)
+        let restored = try #require(peeled.corpus.entries.first)
+        #expect(restored.scheduleBytes == [1, 2])
+        #expect(restored.input.0 == [3, 4])
+        #expect(restored.input.1 == nil)
+    }
+
+    @Test func replaysAnExistingMixedScheduleCorpus() async throws {
+        let saved = Data(#"[[[9,8,7],42,"saved"]]"#.utf8)
+        let seen = SyncBox<[(Int, String)]>([])
+
+        let result = try await withDependencies {
+            $0.corpusPersistence = CorpusPersistenceClient(
+                save: { _, _ in Issue.record("Replay must not write the corpus") },
+                load: { _ in saved },
+                exists: { _ in true },
+                delete: { _ in Issue.record("Replay must not delete the corpus") }
+            )
+        } operation: {
+            try await fuzz(duration: .seconds(10), scheduleFuzzing: true) { (number: Int, text: String) in
+                seen.update { $0.append((number, text)) }
+            }
+        }
+
+        #expect(result.wasRegression)
+        #expect(seen.value.count == 1)
+        #expect(seen.value.first?.0 == 42)
+        #expect(seen.value.first?.1 == "saved")
+        #expect(result.corpus.entries.first?.scheduleBytes == [9, 8, 7])
     }
 
     /// Integration smoke: a scheduled fuzz over a multi-element pack `(Int, String)`

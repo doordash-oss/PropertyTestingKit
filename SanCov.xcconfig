@@ -7,7 +7,6 @@
 OTHER_SWIFT_FLAGS = $(inherited) -sanitize=undefined -sanitize-coverage=edge,pc-table
 
 // Link against the UBSan runtime which provides the coverage symbols
-OTHER_LDFLAGS = $(inherited) -L$(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin -lclang_rt.ubsan_osx_dynamic
+OTHER_LDFLAGS = $(inherited) -fsanitize=undefined
 
 // Ensure runtime library is found at runtime
-LD_RUNPATH_SEARCH_PATHS = $(inherited) $(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin

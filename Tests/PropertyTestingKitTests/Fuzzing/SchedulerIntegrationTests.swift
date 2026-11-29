@@ -39,6 +39,16 @@ struct SchedulerIntegrationTests {
         })
     }
 
+    @Test func randomMutationChangesOnePositionInAMixedTuple() {
+        let number = Mutator(seeds: [0]) { value, _ in value + 1 }
+        let text = Mutator(seeds: [""]) { value, _ in value + "!" }
+        var rng = FastRNG()
+
+        let result = mutateOneRandomPosition((7, "seed"), inputSize: 2, rng: &rng, mutators: number, text)
+
+        #expect(result == (8, "seed") || result == (7, "seed!"))
+    }
+
     @Test("Default scheduler sustains the mutation loop without any bus plugins")
     func defaultSchedulerSustainsMutation() async throws {
         let result = try await fuzz(
