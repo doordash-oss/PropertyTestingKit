@@ -171,10 +171,6 @@ targets:
         SWIFT_INCLUDE_PATHS:
           - $(SRCROOT)/Sources/SanCovHooks/include
           - $(SRCROOT)/Sources/CScheduleHooks/include
-      configs:
-        Release:
-          # Swift 6.3 crashes when CMO serializes pack conformances.
-          OTHER_SWIFT_FLAGS: $(inherited) -disable-cmo
 
   # Build the main library without sanitizer flags
   PropertyTestingKit:

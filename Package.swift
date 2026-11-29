@@ -92,10 +92,6 @@ let package = Package(
                 .product(name: "Dependencies", package: "swift-dependencies"),
                 .product(name: "DequeModule", package: "swift-collections"),
                 .product(name: "Atomics", package: "swift-atomics"),
-            ],
-            swiftSettings: [
-                // Swift 6.3 crashes when CMO serializes pack conformances.
-                .unsafeFlags(["-disable-cmo"], .when(configuration: .release))
             ]
         ),
 

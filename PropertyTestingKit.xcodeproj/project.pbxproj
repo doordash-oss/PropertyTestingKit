@@ -2929,7 +2929,6 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				OTHER_SWIFT_FLAGS = "$(inherited) -disable-cmo";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.fuzzcore;
 				PRODUCT_NAME = FuzzCore;
 				SDKROOT = macosx;

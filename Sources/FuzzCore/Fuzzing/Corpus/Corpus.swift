@@ -133,7 +133,7 @@ public final class Corpus<each Input: Codable & Sendable>: @unchecked Sendable {
 // MARK: - Corpus Snapshot
 
 /// A serializable snapshot of corpus state.
-/// On disk this is a plain JSON array of entries: `[{input: ...}, ...]`
+/// On disk, this is a JSON array of input arrays, for example `[["hello", 3]]`.
 public struct CorpusSnapshot<each Input: Codable & Sendable>: Sendable, Codable {
     public let entries: [CorpusEntry<repeat each Input>]
 
@@ -147,14 +147,28 @@ public struct CorpusSnapshot<each Input: Codable & Sendable>: Sendable, Codable 
     public var isEmpty: Bool { entries.isEmpty }
 
     public func encode(to encoder: any Encoder) throws {
-        var container = encoder.singleValueContainer()
-        try container.encode(entries)
+        try encodeSnapshotEntries(entries, to: encoder)
     }
 
     public init(from decoder: any Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        self.entries = try container.decode([CorpusEntry<repeat each Input>].self)
+        self.entries = try decodeSnapshotEntries(from: decoder)
     }
+}
+
+// Swift 6.3 can crash during cross-module optimization when these Codable
+// calls use an array of entries with a parameter pack. Use one generic type
+// for each entry so the container calls do not use the parameter pack directly.
+private func encodeSnapshotEntries<Entry: Encodable>(
+    _ entries: [Entry],
+    to encoder: any Encoder
+) throws {
+    var container = encoder.singleValueContainer()
+    try container.encode(entries)
+}
+
+private func decodeSnapshotEntries<Entry: Decodable>(from decoder: any Decoder) throws -> [Entry] {
+    let container = try decoder.singleValueContainer()
+    return try container.decode([Entry].self)
 }
 
 extension Corpus {
