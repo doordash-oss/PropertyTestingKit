@@ -127,7 +127,7 @@ import Dependencies
 ///   - line: Source line (auto-filled).
 ///   - test: The test closure receiving fuzzed inputs.
 ///
-/// - Throws: Re-throws test failures, or throws if fuzzing finds failures.
+/// - Throws: A test failure or `FuzzError.incompleteReplay` if replay stops early.
 
 @discardableResult
 @inlinable
@@ -339,7 +339,7 @@ func regressInternal<each Input: Codable & Sendable>(
 ///   - line: Source line (auto-filled).
 ///   - test: The test closure receiving fuzzed inputs.
 ///
-/// - Throws: Re-throws test failures, or throws if fuzzing finds failures.
+/// - Throws: A test failure or `FuzzError.incompleteReplay` if replay stops early.
 /// Convenience overload that infers mutators from MutatorProviding conformance.
 @discardableResult
 @inlinable
@@ -392,6 +392,7 @@ public func fuzz<each Input: MutatorProviding & Codable & Sendable>(
 ///   - plugins: Factory for analysis plugins (e.g. `[.coverageGap()]`). Defaults
 ///     to none.
 ///   - test: The test closure receiving the replayed inputs.
+/// - Throws: A test failure or `FuzzError.incompleteReplay` if replay stops early.
 @discardableResult
 @inlinable
 public func regress<each Input: MutatorProviding & Codable & Sendable>(
@@ -420,7 +421,7 @@ public func regress<each Input: MutatorProviding & Codable & Sendable>(
 
 // MARK: - Fuzz Helpers
 
-/// Report fuzz result failures and throw if any occurred.
+/// Report test failures before checking whether a replay finished.
 private func reportFuzzResult<each Input: Codable & Sendable>(
     _ result: FuzzResult<repeat each Input>,
     filePath: StaticString,
@@ -470,6 +471,12 @@ private func reportFuzzResult<each Input: Codable & Sendable>(
             timeElapsed: firstFailure.timeElapsed,
             stats: result.stats
         )
+    }
+
+    // Replay only takes inputs from the saved snapshot. A test that aborts
+    // with CancellationError does not count toward totalInputs.
+    if result.wasRegression, result.stats.totalInputs < result.corpus.count {
+        throw FuzzError.incompleteReplay(expectedInputs: result.corpus.count, stats: result.stats)
     }
 
     return result
@@ -581,6 +588,9 @@ public enum FuzzError: Error, LocalizedError {
     /// Failed to load or save corpus.
     case corpusError(String)
 
+    /// Replay stopped before it checked every saved input.
+    case incompleteReplay(expectedInputs: Int, stats: FuzzStats)
+
     public var errorDescription: String? {
         switch self {
         case .testFailed(let input, let error, _, _):
@@ -589,6 +599,8 @@ public enum FuzzError: Error, LocalizedError {
             return "Coverage instrumentation not available. Build with --enable-code-coverage"
         case .corpusError(let message):
             return "Corpus error: \(message)"
+        case .incompleteReplay(let expectedInputs, let stats):
+            return "Replay checked \(stats.totalInputs) of \(expectedInputs) saved inputs before stopping (\(stats.stopReason.rawValue))."
         }
     }
 }
