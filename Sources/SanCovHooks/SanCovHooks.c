@@ -91,42 +91,11 @@ static bool sancov_is_valid_pointer(const void *ptr) {
     return p >= 0x100000000ULL && p < 0x800000000000ULL;
 }
 
-// Active measurement-context registry. Used as a value-matching fallback in the
-// chain walk when the captured @TaskLocal key lookup fails. The chain stores
-// a generation-tagged handle for CoverageInheritance.context. A matching
-// pointer and generation identify the inheriting context without a key match.
-// This handles paths that leave `g_coverage_inheritance_key`
-// stale or unset (and to any case where swift_task_localValueGet returns NULL
-// even though the value is in the chain).
-//
-// The registry is backed by the same resizable lock-free hash table (ck_ht)
-// used for the per-task coverage/measurement registries — keyed by the context
-// pointer, membership == "currently live". A hash set (rather than the former
-// fixed-size array) removes the capacity ceiling: under the parallel test suite
-// many stress tests each hold dozens of live contexts at once, and a fixed cap
-// silently dropped registrations, which made the liveness gate reject *live*
-// contexts and silently lose their child-task coverage. The hash table grows on
-// demand, so no live context is ever dropped, and reads stay lock-free (the
-// routing hook is on the per-edge hot path).
-//
-// Implementations live below `init_active_ctx_ht` (after the ck_ht
-// infrastructure is declared); these are forward declarations so the task-local
-// walk above can call the liveness oracle.
-static bool is_active_inheritance_context(SanCovMeasurementContext* candidate);
+// The active inheritance registry maps context identities to live contexts.
+// A handle identifies both a live context and its current input.
+static bool is_active_inheritance_handle(uint64_t handle);
 static void register_active_inheritance_context(SanCovMeasurementContext* ctx);
 static void unregister_active_inheritance_context(SanCovMeasurementContext* ctx);
-
-// Coverage-inheritance handle layout (see sancov_inheritance_handle below): the
-// low 48 bits hold the context pointer and the high 16 bits hold its generation
-// tag. Defined here so the task-local walk just below can decode handles.
-#define SANCOV_HANDLE_PTR_BITS 48
-#define SANCOV_HANDLE_PTR_MASK (((uint64_t)1 << SANCOV_HANDLE_PTR_BITS) - 1)
-static inline SanCovMeasurementContext* sancov_handle_pointer(uint64_t handle) {
-    return (SanCovMeasurementContext*)(uintptr_t)(handle & SANCOV_HANDLE_PTR_MASK);
-}
-static inline uint16_t sancov_handle_generation(uint64_t handle) {
-    return (uint16_t)(handle >> SANCOV_HANDLE_PTR_BITS);
-}
 
 /// Read the inherited measurement context from a task's task-local chain.
 /// Returns NULL if no inheritance key is set or the task local is not found.
@@ -161,14 +130,9 @@ static bool safe_read(void* dst, const void* src, size_t size) {
     return kr == KERN_SUCCESS && out == (vm_size_t)size;
 }
 
-/// Manual walk of the task-local chain. Returns the generation-tagged
-/// inheritance HANDLE stored under the CoverageInheritance.context key (0 if
-/// none). Two paths are checked at each ValueItem: (1) the captured
-/// CoverageInheritance.context key, and (2) any value whose decoded pointer is a
-/// registered active measurement context. (2) does not require
-/// g_coverage_inheritance_key to be set, and is the load-bearing path when the
-/// captured key is absent or stale. The caller resolves and validates the
-/// returned handle via retain_inherited_if_valid (liveness + generation check).
+/// Read the inheritance handle from the task-local chain. Match the captured
+/// key or a live handle in the active registry. Return zero when there is no match.
+/// The caller must still look up and retain the context before it uses it.
 ///
 /// Every read from task-derived memory goes through `safe_read`: this walk can
 /// run on a task whose local storage was freed/poisoned during teardown, and a
@@ -207,19 +171,8 @@ static uint64_t manual_walk_for_inherited_context(const void* task) {
                 return handle;
             }
 
-            // Path 2: handle whose decoded pointer is a registered active
-            // measurement context. Covers an unset or stale captured key (both
-            // empirically observed under concurrent test load). The decoded
-            // pointer must be valid and currently registered, so spurious
-            // matches against unrelated @TaskLocals (whose values do not decode
-            // to live measurement-context pointers) are excluded; the caller's
-            // generation check rejects any residual address-recycling match.
-            if (handle != 0) {
-                SanCovMeasurementContext* candidate = sancov_handle_pointer(handle);
-                if (sancov_is_valid_pointer(candidate) &&
-                    is_active_inheritance_context(candidate)) {
-                    return handle;
-                }
+            if (is_active_inheritance_handle(handle)) {
+                return handle;
             }
         } else if (kind == SANCOV_ITEM_KIND_STOP_MARKER) {
             break;
@@ -282,61 +235,43 @@ static ck_ht_t g_coverage_ht;
 static pthread_once_t g_coverage_ht_once = PTHREAD_ONCE_INIT;
 static pthread_rwlock_t g_coverage_ht_lock = PTHREAD_RWLOCK_INITIALIZER;
 
-// Active-context liveness set: live measurement context pointer -> itself.
+// Active inheritance registry: context identity -> live measurement context.
 // Membership means the context is currently between begin/end_measurement (i.e.
 // safe to route inherited edges to). Resizable, so it never overflows.
 static ck_ht_t g_active_ctx_ht;
 static pthread_once_t g_active_ctx_ht_once = PTHREAD_ONCE_INIT;
 static pthread_rwlock_t g_active_ctx_ht_lock = PTHREAD_RWLOCK_INITIALIZER;
 
-// Bumped on every register/unregister, i.e. whenever the set of live measurement
-// contexts changes. The per-edge hot path caches its resolved coverage map per
-// thread and, while inheritance is active, trusts that cache only as long as the
-// epoch is unchanged: an unchanged epoch means no measurement has begun or ended
-// since the cache was filled, so the cached context is still the right one AND
-// still alive (so the routing dereference is safe WITHOUT re-taking the liveness
-// lock or a reference). Any begin/end forces a full, lock-protected re-resolve.
+// Invalidate cached routes when a measurement begins or ends. A change to one
+// input only invalidates that context's inherited routes, checked by handle.
+// Opening an input also refreshes cached misses for recycled task addresses.
 static _Atomic uint64_t g_active_ctx_epoch = 0;
+static _Atomic uint64_t g_input_scope_epoch = 0;
 
-// MARK: - Coverage-inheritance handle (generation-tagged pointer)
-//
-// The value stored in the CoverageInheritance.context task-local is NOT a raw
-// context pointer. It is a generation-tagged HANDLE: the low 48 bits hold the
-// context pointer and the high 16 bits hold the context's `generation` tag
-// (assigned monotonically at begin_measurement). Routing decodes the pointer to
-// locate the context, then — after the liveness retain — verifies the live
-// context's generation matches the handle's. A straggler whose captured address
-// was freed and recycled by a later, unrelated measurement therefore fails the
-// generation check (the new context has a different tag) and is rejected,
-// closing the ABA cross-measurement contamination. arm64/x86_64 user pointers
-// fit in 48 bits, so no pointer information is lost (asserted at handle build).
-// (SANCOV_HANDLE_PTR_* macros and the decode helpers are defined near the top,
-// before the task-local walk that consumes handles.)
-static _Atomic uint64_t g_next_generation = 1;  // 0 reserved; tag is low 16 bits
+// MARK: - Coverage inheritance handles
+
+// The high word identifies the context in the registry. The low word changes
+// for each input, so the same registry entry can serve many inputs. If the low
+// word is exhausted, reserve a new context identity before issuing another handle.
+static _Atomic uint64_t next_inheritance_identity = 1;
+
+static uint64_t new_inheritance_range(void) {
+    uint64_t identity = atomic_fetch_add_explicit(&next_inheritance_identity, 1, memory_order_relaxed);
+    if (identity > UINT32_MAX) abort();
+    return identity << 32;
+}
+
+static uintptr_t inheritance_identity(uint64_t handle) {
+    return (uintptr_t)(handle >> 32);
+}
 
 uint64_t sancov_inheritance_handle(SanCovMeasurementContext* context) {
     if (context == NULL) return 0;
-    uintptr_t ptr = (uintptr_t)context;
-    if ((ptr & ~SANCOV_HANDLE_PTR_MASK) != 0) {
-        // A context pointer outside the low 48 bits would corrupt the packed
-        // generation tag. Not expected on supported targets; fail loud.
-        fprintf(stderr, "FATAL: context pointer %p does not fit in %d bits\n",
-                (void*)context, SANCOV_HANDLE_PTR_BITS);
-        abort();
-    }
-    return ((uint64_t)context->generation << SANCOV_HANDLE_PTR_BITS)
-         | ((uint64_t)ptr & SANCOV_HANDLE_PTR_MASK);
+    return atomic_load_explicit(&context->inheritance_handle, memory_order_acquire);
 }
 
-// Resolve an inheritance handle to a LIVE, generation-matched context, retained.
-// Returns the retained context (caller MUST ctx_release) iff the handle's
-// pointer is currently registered active AND its generation tag still matches
-// the live context — otherwise NULL. Combines the TOCTOU-safe liveness retain
-// (review #52) with the ABA generation check (review #53/#56).
 static SanCovMeasurementContext* retain_inherited_if_valid(uint64_t handle);
 
-// Defined further below (after the refcount helpers); forward-declared so the
-// testing seams above can reset the calling thread's cached measurement context.
 static void set_tls_measurement_context(SanCovMeasurementContext* new_ctx);
 
 // Thread-local fallback for non-async contexts
@@ -361,6 +296,8 @@ static _Thread_local uint8_t* tls_cached_task_map = NULL;
 static _Thread_local SanCovMeasurementContext* tls_cached_measurement_context = NULL;
 static _Thread_local uint8_t* tls_cached_coverage_map = NULL;
 static _Thread_local uint64_t tls_cached_generation = 0;
+static _Thread_local uint64_t tls_cached_inheritance_handle = 0;
+static _Thread_local uint64_t tls_cached_scope_epoch = 0;
 
 // Silent diagnostic counters tracking which path resolved get_current_coverage_map.
 // Enabled per-test by tests that want to verify routing behavior. No fprintf,
@@ -442,57 +379,52 @@ static inline void ensure_active_ctx_ht(void) {
     pthread_once(&g_active_ctx_ht_once, init_active_ctx_ht);
 }
 
-// MARK: - Active-Context Liveness Set (ck_ht-backed; see forward decls above)
+// MARK: - Active inheritance registry
 
-// Liveness oracle: a candidate measurement context is only safe to route to
-// while it is still registered (between begin_measurement's register and
-// end_measurement's unregister, which happens BEFORE the context is freed).
-// Lock-free read; compares the candidate pointer as a hash key only — it never
-// dereferences `candidate`, so it is safe to call with an already-freed pointer.
-static bool is_active_inheritance_context(SanCovMeasurementContext* candidate) {
-    if (candidate == NULL) return false;
-    ensure_active_ctx_ht();
-
+static SanCovMeasurementContext* lookup_inheritance_handle_locked(uint64_t handle, uintptr_t identity) {
     ck_ht_entry_t entry;
-    ck_ht_hash_t h;
-    ck_ht_hash_direct(&h, &g_active_ctx_ht, (uintptr_t)candidate);
-    ck_ht_entry_key_set_direct(&entry, (uintptr_t)candidate);
+    ck_ht_hash_t hash;
+    ck_ht_hash_direct(&hash, &g_active_ctx_ht, identity);
+    ck_ht_entry_key_set_direct(&entry, identity);
+    if (!ck_ht_get_spmc(&g_active_ctx_ht, hash, &entry)) return NULL;
+    SanCovMeasurementContext* ctx = (SanCovMeasurementContext*)ck_ht_entry_value_direct(&entry);
+    return sancov_inheritance_handle(ctx) == handle ? ctx : NULL;
+}
+
+static bool is_active_inheritance_handle(uint64_t handle) {
+    uintptr_t identity = inheritance_identity(handle);
+    if (identity == 0) return false;
+    ensure_active_ctx_ht();
     pthread_rwlock_rdlock(&g_active_ctx_ht_lock);
-    bool found = ck_ht_get_spmc(&g_active_ctx_ht, h, &entry);
+    bool found = lookup_inheritance_handle_locked(handle, identity) != NULL;
     pthread_rwlock_unlock(&g_active_ctx_ht_lock);
     return found;
 }
 
 static void register_active_inheritance_context(SanCovMeasurementContext* ctx) {
-    if (ctx == NULL) return;
     ensure_active_ctx_ht();
-
+    uintptr_t identity = inheritance_identity(ctx->last_inheritance_handle);
     ck_ht_entry_t entry;
-    ck_ht_hash_t h;
-    ck_ht_hash_direct(&h, &g_active_ctx_ht, (uintptr_t)ctx);
-    // Value is the pointer itself (must be non-zero); only membership matters.
-    ck_ht_entry_set_direct(&entry, h, (uintptr_t)ctx, (uintptr_t)ctx);
+    ck_ht_hash_t hash;
+    ck_ht_hash_direct(&hash, &g_active_ctx_ht, identity);
+    ck_ht_entry_set_direct(&entry, hash, identity, (uintptr_t)ctx);
     pthread_rwlock_wrlock(&g_active_ctx_ht_lock);
-    ck_ht_put_spmc(&g_active_ctx_ht, h, &entry);
+    bool inserted = ck_ht_put_spmc(&g_active_ctx_ht, hash, &entry);
     pthread_rwlock_unlock(&g_active_ctx_ht_lock);
-    // Invalidate every thread's hot-path cache: a new live context exists.
-    atomic_fetch_add_explicit(&g_active_ctx_epoch, 1, memory_order_release);
+    if (!inserted) abort();
 }
 
 static void unregister_active_inheritance_context(SanCovMeasurementContext* ctx) {
-    if (ctx == NULL) return;
+    uintptr_t identity = inheritance_identity(ctx->last_inheritance_handle);
+    if (identity == 0) return;
     ensure_active_ctx_ht();
-
     ck_ht_entry_t entry;
-    ck_ht_hash_t h;
-    ck_ht_hash_direct(&h, &g_active_ctx_ht, (uintptr_t)ctx);
-    ck_ht_entry_key_set_direct(&entry, (uintptr_t)ctx);
+    ck_ht_hash_t hash;
+    ck_ht_hash_direct(&hash, &g_active_ctx_ht, identity);
+    ck_ht_entry_key_set_direct(&entry, identity);
     pthread_rwlock_wrlock(&g_active_ctx_ht_lock);
-    ck_ht_remove_spmc(&g_active_ctx_ht, h, &entry);
+    ck_ht_remove_spmc(&g_active_ctx_ht, hash, &entry);
     pthread_rwlock_unlock(&g_active_ctx_ht_lock);
-    // Invalidate every thread's hot-path cache: a context just stopped being live,
-    // so any cache that resolved to it must be re-validated before the next deref.
-    atomic_fetch_add_explicit(&g_active_ctx_epoch, 1, memory_order_release);
 }
 
 // MARK: - Measurement Context Registry Operations (lock-free with ck_ht)
@@ -555,6 +487,7 @@ static void remove_measurement_context_for_task(void* task_id) {
 void sancov_unregister_inheritance_for_testing(SanCovMeasurementContext* context) {
     unregister_active_inheritance_context(context);
     remove_measurement_context_for_task(get_current_task_for_measurement());
+    atomic_fetch_add_explicit(&g_active_ctx_epoch, 1, memory_order_release);
 }
 
 // TESTING ONLY (see header): drop just the current task's measurement-registry
@@ -686,50 +619,16 @@ static void set_tls_measurement_context(SanCovMeasurementContext* new_ctx) {
     }
 }
 
-// Liveness gate WITH a safe retain, closing the TOCTOU between the membership
-// check and the dereference (review #52). Returns true and leaves `ctx`
-// retained (the caller MUST ctx_release it) iff `ctx` was registered as active
-// at the time of the check.
-//
-// Correctness: sancov_end_measurement unregisters a context (which takes the
-// active-ctx WRITE lock) STRICTLY BEFORE it drops the owner reference / frees
-// the context. By holding the READ lock across both the membership test and the
-// ctx_retain, we guarantee that if the context is still registered, unregister
-// (and therefore the free) cannot have run yet — so the context is alive and the
-// retain is safe. After this returns true the caller holds a reference, so the
-// context cannot be freed out from under the subsequent dereference. The retain
-// itself is a bare atomic increment (no nested lock), so no lock-ordering hazard
-// is introduced. Never dereferences `ctx` unless it is provably alive.
-static bool retain_if_active_inheritance_context(SanCovMeasurementContext* ctx) {
-    if (ctx == NULL) return false;
-    ensure_active_ctx_ht();
-
-    ck_ht_entry_t entry;
-    ck_ht_hash_t h;
-    ck_ht_hash_direct(&h, &g_active_ctx_ht, (uintptr_t)ctx);
-    ck_ht_entry_key_set_direct(&entry, (uintptr_t)ctx);
-
-    pthread_rwlock_rdlock(&g_active_ctx_ht_lock);
-    bool found = ck_ht_get_spmc(&g_active_ctx_ht, h, &entry);
-    if (found) {
-        ctx_retain(ctx);  // safe: still registered ⇒ not yet unregistered ⇒ alive
-    }
-    pthread_rwlock_unlock(&g_active_ctx_ht_lock);
-    return found;
-}
-
+// The handle lookup and retain share a read lock. Teardown must remove the
+// handle under the write lock before it releases the context's owner reference.
 static SanCovMeasurementContext* retain_inherited_if_valid(uint64_t handle) {
-    if (handle == 0) return NULL;
-    SanCovMeasurementContext* ctx = sancov_handle_pointer(handle);
-    // Liveness gate + retain: guarantees `ctx` is alive (and stays alive) so the
-    // generation read below cannot touch freed memory.
-    if (!retain_if_active_inheritance_context(ctx)) return NULL;
-    // ABA check: the address is live, but is it still the SAME context the
-    // handle was minted from? A recycled address carries a different generation.
-    if (ctx->generation != sancov_handle_generation(handle)) {
-        ctx_release(ctx);
-        return NULL;
-    }
+    uintptr_t identity = inheritance_identity(handle);
+    if (identity == 0) return NULL;
+    ensure_active_ctx_ht();
+    pthread_rwlock_rdlock(&g_active_ctx_ht_lock);
+    SanCovMeasurementContext* ctx = lookup_inheritance_handle_locked(handle, identity);
+    if (ctx) ctx_retain(ctx);
+    pthread_rwlock_unlock(&g_active_ctx_ht_lock);
     return ctx;
 }
 
@@ -781,10 +680,9 @@ SanCovMeasurementContext* sancov_begin_measurement(void) {
     SanCovMeasurementContext* ctx = (SanCovMeasurementContext*)xmalloc(sizeof(SanCovMeasurementContext));
     ctx->coverage_map = NULL;
     atomic_init(&ctx->covered_count, 0);
-    // Generation tag for the inheritance handle. Monotonic (mod 2^16); two
-    // contexts that share a tag are >= 65536 begin_measurement calls apart, far
-    // beyond the lifetime of any straggler that could alias a recycled address.
-    ctx->generation = (uint16_t)atomic_fetch_add_explicit(&g_next_generation, 1, memory_order_relaxed);
+    ctx->last_inheritance_handle = new_inheritance_range() + 1;
+    atomic_init(&ctx->inheritance_handle, ctx->last_inheritance_handle);
+    atomic_init(&ctx->tracks_input_handles, false);
     // Pre-allocate covered index buffer to g_guard_count so concurrent child
     // task writes (under CoverageInheritance) never trigger realloc races.
     // A realloc racing with another thread's append would be a use-after-free.
@@ -812,13 +710,13 @@ SanCovMeasurementContext* sancov_begin_measurement(void) {
             tls_cached_coverage_map = map;
             tls_cached_task = task;
             tls_cached_task_map = map;
+            tls_cached_inheritance_handle = 0;
         }
     }
 
-    // Register this context in the inheritance registry so the chain walk in
-    // get_current_coverage_map can match by value pointer when the captured
-    // key path fails. Removed in sancov_end_measurement.
+    // Register the handle before Swift can pass it to a child task.
     register_active_inheritance_context(ctx);
+    atomic_fetch_add_explicit(&g_active_ctx_epoch, 1, memory_order_release);
 
     return ctx;
 }
@@ -827,7 +725,9 @@ SanCovMeasurementContext* sancov_create_dummy_context(void) {
     SanCovMeasurementContext* ctx = (SanCovMeasurementContext*)xmalloc(sizeof(SanCovMeasurementContext));
     ctx->coverage_map = NULL;
     atomic_init(&ctx->covered_count, 0);
-    ctx->generation = (uint16_t)atomic_fetch_add_explicit(&g_next_generation, 1, memory_order_relaxed);
+    ctx->last_inheritance_handle = 0;
+    atomic_init(&ctx->inheritance_handle, 0);
+    atomic_init(&ctx->tracks_input_handles, false);
     ctx->covered_indices_capacity = 0;
     ctx->covered_indices = NULL;
     init_recorder_fields(ctx);
@@ -843,6 +743,27 @@ SanCovMeasurementContext* sancov_create_isolated_context_for_testing(void) {
         ctx->coverage_map = find_or_create_task_map(ctx);
     }
     return ctx;
+}
+
+uint64_t sancov_begin_coverage_input(SanCovMeasurementContext* ctx) {
+    lock_recorder(ctx);
+    atomic_store_explicit(&ctx->tracks_input_handles, true, memory_order_release);
+    if ((uint32_t)ctx->last_inheritance_handle == UINT32_MAX) {
+        unregister_active_inheritance_context(ctx);
+        ctx->last_inheritance_handle = new_inheritance_range();
+        register_active_inheritance_context(ctx);
+    }
+    uint64_t handle = ++ctx->last_inheritance_handle;
+    atomic_store_explicit(&ctx->inheritance_handle, handle, memory_order_release);
+    atomic_fetch_add_explicit(&g_input_scope_epoch, 1, memory_order_release);
+    sancov_context_unlock_recorder(ctx);
+    return handle;
+}
+
+void sancov_end_coverage_input(SanCovMeasurementContext* ctx) {
+    lock_recorder(ctx);
+    atomic_store_explicit(&ctx->inheritance_handle, 0, memory_order_release);
+    sancov_context_unlock_recorder(ctx);
 }
 
 /// Reset coverage for a measurement context (cheap memset, O(1) for covered_count).
@@ -958,13 +879,13 @@ void sancov_end_measurement(SanCovMeasurementContext* ctx) {
     __atomic_store_n(&ctx->edge_recorder_bits, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&ctx->recorder_reset_bits, 0, __ATOMIC_RELEASE);
 
-    // Drop the inheritance registration first so concurrent routing decisions
-    // stop matching this context by value pointer before we tear it down.
+    // Remove the handle before releasing the context's owner reference.
     unregister_active_inheritance_context(ctx);
 
     // Remove the measurement context from the current task
     void* task = get_current_task_for_measurement();
     remove_measurement_context_for_task(task);
+    atomic_fetch_add_explicit(&g_active_ctx_epoch, 1, memory_order_release);
 
     // Invalidate this thread's TLS cache if it matches
     // Note: Other threads may still hold TLS references - that's OK because
@@ -1144,6 +1065,7 @@ static uint8_t* get_current_coverage_map(void) {
         // so the attached recorder/observer and covered_indices are maintained
         // (observer state guards its own concurrent access from pool threads).
         set_tls_measurement_context(g_target_context);
+        tls_cached_inheritance_handle = 0;
         tls_cached_coverage_map = g_target_context->coverage_map;
         return g_target_context->coverage_map;
     }
@@ -1152,32 +1074,29 @@ static uint8_t* get_current_coverage_map(void) {
     void* task = get_current_task_for_measurement();
     bool inheritance_active = (g_coverage_inheritance_key != NULL);
 
-    // Snapshot the liveness epoch up front. The cached resolution below is only
-    // trustworthy while inheritance is active if NO begin/end has happened since
-    // it was filled (see g_active_ctx_epoch).
     uint64_t resolve_epoch = atomic_load_explicit(&g_active_ctx_epoch, memory_order_acquire);
 
 #if !SANCOV_DISABLE_TLS_CACHE
-    // FAST PATH: cached map for this exact task. Avoids the per-edge runtime
-    // task-local lookup + liveness lock in the common case.
-    //
-    // When inheritance is active the cache is trusted ONLY while the epoch is
-    // unchanged. An unchanged epoch means no measurement began or ended since we
-    // resolved this task, so (a) the cached context is still the correct routing
-    // target and (b) it is still alive (held by this thread's
-    // tls_cached_measurement_context reference) — so returning its map needs no
-    // re-validation and no reference dance. Any begin/end bumps the epoch and
-    // forces the full, lock-protected re-resolve below (which closes TOCTOU/ABA).
     if (task == tls_cached_task && tls_cached_task_map != NULL) {
-        if (!inheritance_active || resolve_epoch == tls_cached_generation) {
-            return tls_cached_task_map;
+        if (!inheritance_active) return tls_cached_task_map;
+        if (resolve_epoch == tls_cached_generation) {
+            if (tls_cached_inheritance_handle != 0) {
+                if (tls_cached_inheritance_handle == sancov_inheritance_handle(tls_cached_measurement_context)) {
+                    return tls_cached_task_map;
+                }
+            } else if (tls_cached_measurement_context != NULL || tls_cached_scope_epoch ==
+                       atomic_load_explicit(&g_input_scope_epoch, memory_order_acquire)) {
+                return tls_cached_task_map;
+            }
         }
-        // Epoch changed → a begin/end occurred; re-resolve.
         atomic_fetch_add_explicit(&g_route_tls_cache_inheritance_active, 1, memory_order_relaxed);
     }
 #endif
 
-    // Task changed - need to do full lookup.
+    // Read the scope epoch before looking up a route. A scope that opens during
+    // lookup must invalidate a cached miss on the next edge.
+    uint64_t scope_epoch = atomic_load_explicit(&g_input_scope_epoch, memory_order_acquire);
+    tls_cached_inheritance_handle = 0;
     //
     // ORDER MATTERS: when coverage inheritance is active, check inheritance
     // BEFORE the per-task registry. Reason: Swift's task allocator reuses
@@ -1189,9 +1108,8 @@ static uint8_t* get_current_coverage_map(void) {
     // engine root tasks that registered themselves explicitly.
     SanCovMeasurementContext* inherited = NULL;
     bool inherited_via_runtime = false;
+    uint64_t handle = 0;
     if (inheritance_active) {
-        // The task-local carries a generation-tagged HANDLE, not a raw pointer.
-        uint64_t handle = 0;
         // Whether the runtime's own task-local lookup ran. When it did, its
         // result is AUTHORITATIVE and SAFE: swift_task_localValueGet is
         // task-state-aware (it returns cleanly even for a task being destroyed —
@@ -1223,17 +1141,8 @@ static uint8_t* get_current_coverage_map(void) {
         if (handle == 0 && !ran_runtime_lookup) {
             handle = manual_walk_for_inherited_context(task);
         }
-        // Resolve the handle to a LIVE, generation-matched context, retained.
-        // A task-local can outlive the measurement it captured — e.g. an
-        // unstructured poller task spawned inside a fuzz iteration keeps firing
-        // edges after that measurement ended and its context was freed (and the
-        // address may since have been recycled by an unrelated measurement).
-        // retain_inherited_if_valid (a) rejects an ended context, (b) for a
-        // still-live address takes a reference under the liveness lock so it
-        // cannot be freed before we dereference it (TOCTOU, review #52), and
-        // (c) verifies the generation tag so a recycled address routing to the
-        // WRONG live context is rejected (ABA, review #53/#56). On success
-        // `inherited` is retained and the path below MUST ctx_release it.
+        // A child can hold a handle after its input or campaign ends. Only
+        // a registered handle can resolve to a context, and the lookup retains it.
         inherited = retain_inherited_if_valid(handle);
     }
     if (inherited != NULL) {
@@ -1250,7 +1159,9 @@ static uint8_t* get_current_coverage_map(void) {
             tls_cached_task_map = map;
             tls_cached_generation = resolve_epoch;
             set_tls_measurement_context(inherited);  // takes its own reference
-            ctx_release(inherited);                   // drop our temporary reference
+            tls_cached_coverage_map = map;
+            tls_cached_inheritance_handle = handle;
+            ctx_release(inherited);                  // drop our temporary reference
             return map;
         }
         // Live but no coverage_map yet: drop the temporary reference and fall
@@ -1313,9 +1224,12 @@ static uint8_t* get_current_coverage_map(void) {
         atomic_fetch_add_explicit(&g_route_tls_fallback_no_inheritance, 1, memory_order_relaxed);
     }
     ensure_tls_coverage_map();
-    tls_cached_task = task;
+    // An expired handle may belong to a task whose address the runtime will
+    // soon reuse for a live child in this input. Do not cache that miss.
+    tls_cached_task = handle == 0 ? task : NULL;
     tls_cached_task_map = tls_coverage_map;
     tls_cached_generation = resolve_epoch;
+    tls_cached_scope_epoch = scope_epoch;
     // Clear stale measurement context so dispatched edges don't append
     // edges from this task into another test's measurement context.
     set_tls_measurement_context(NULL);
@@ -1504,12 +1418,20 @@ void sancov_rebuild_covered_indices_from_map(SanCovMeasurementContext* ctx) {
 // with the __atomic builtins (a fn-ptr _Atomic is rejected; cast on load —
 // fn-ptr ↔ uintptr_t round-trips losslessly on every supported target, the
 // same assumption dlsym relies on).
-static inline void dispatch_edge(uint32_t *guard, uint8_t *map, SanCovMeasurementContext *ctx) {
+static inline void dispatch_edge(uint32_t *guard, uint8_t *map, SanCovMeasurementContext *ctx,
+                                 uint64_t inherited_handle) {
     if (ctx) {
-        SanCovEdgeRecorder r = (SanCovEdgeRecorder)__atomic_load_n(&ctx->edge_recorder_bits, __ATOMIC_ACQUIRE);
-        if (r) {
+        SanCovEdgeRecorder recorder = (SanCovEdgeRecorder)__atomic_load_n(&ctx->edge_recorder_bits, __ATOMIC_ACQUIRE);
+        bool check_input = inherited_handle != 0 &&
+            atomic_load_explicit(&ctx->tracks_input_handles, memory_order_acquire);
+        if (recorder || check_input) {
             lock_recorder(ctx);
-            r(guard, map, ctx);
+            // A previously resolved route can reach this lock after the scope
+            // has closed. Validate it before updating the map or observer.
+            if (!check_input || inherited_handle == sancov_inheritance_handle(ctx)) {
+                if (recorder) recorder(guard, map, ctx);
+                else sancov_recorder_default(guard, map, ctx);
+            }
             sancov_context_unlock_recorder(ctx);
             return;
         }
@@ -1519,11 +1441,11 @@ static inline void dispatch_edge(uint32_t *guard, uint8_t *map, SanCovMeasuremen
 
 void sancov_dispatch_edge(uint32_t *guard) {
     uint8_t *map = get_current_coverage_map();
-    dispatch_edge(guard, map, tls_cached_measurement_context);
+    dispatch_edge(guard, map, tls_cached_measurement_context, tls_cached_inheritance_handle);
 }
 
 void sancov_dispatch_edge_for_testing(uint32_t *guard, SanCovMeasurementContext *ctx) {
-    dispatch_edge(guard, ctx->coverage_map, ctx);
+    dispatch_edge(guard, ctx->coverage_map, ctx, 0);
 }
 
 // Forward declarations for lazy edge filter (defined later in file alongside

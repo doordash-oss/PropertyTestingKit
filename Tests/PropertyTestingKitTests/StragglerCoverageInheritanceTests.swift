@@ -71,6 +71,64 @@ private func fireEdges(_ seed: Int) -> Int {
 @Suite("Straggler coverage inheritance", .serialized, .timeLimit(.minutes(1)))
 struct StragglerCoverageInheritanceTests {
 
+    @TaskLocal private static var coverageSource: CoverageSource?
+
+    private enum CoverageSource {
+        case previousInput
+        case currentInput
+    }
+
+    @Test("A task from the previous input does not contribute coverage to the next input")
+    func ignoresPreviousInputTask() async throws {
+        let proceed = Gate()
+        let straggler = SyncBox<Task<Void, Never>?>(nil)
+        let previousHits = SyncBox(0)
+        let currentHits = SyncBox(0)
+        let strategy = CoverageStrategy(onEdge: { _, _ in
+            switch Self.coverageSource {
+            case .previousInput: previousHits.update { $0 += 1 }
+            case .currentInput: currentHits.update { $0 += 1 }
+            case nil: break
+            }
+        }) { _ in true }
+        let stop = FuzzPlugin<Int>(id: "stop-after-two-inputs", handleSync: { event in
+            guard case let .iteration(context) = event, context.input == 2 else { return [] }
+            return [.stop(.init(reason: .custom("second input")))]
+        })
+        let mutator = Mutator<Int>(seeds: [], mutate: { value, _ in value }, generate: { _ in 0 })
+
+        let result = try await fuzz(
+            using: mutator, seeds: [1, 2], duration: .seconds(10), persistence: .ephemeral,
+            coverageStrategy: strategy, parallelism: 1, plugins: { [stop] }
+        ) { (input: Int) in
+            if input == 1 {
+                let task = Task {
+                    await proceed.wait()
+                    Self.$coverageSource.withValue(.previousInput) {
+                        var guardID: UInt32 = 1
+                        sancov_dispatch_edge(&guardID)
+                    }
+                }
+                straggler.update { $0 = task }
+            } else {
+                await proceed.signal()
+                await straggler.value?.value
+                await withTaskGroup(of: Void.self) { group in
+                    group.addTask {
+                        Self.$coverageSource.withValue(.currentInput) {
+                            var guardID: UInt32 = 1
+                            sancov_dispatch_edge(&guardID)
+                        }
+                    }
+                }
+            }
+        }
+
+        #expect(result.stats.totalInputs == 2)
+        #expect(previousHits.value == 0)
+        #expect(currentHits.value > 0)
+    }
+
     /// A task that inherited a measurement context and outlives the measurement
     /// must NOT route its later edges into that (ended) context.
     ///
