@@ -52,16 +52,24 @@ struct PoollessSchedulerTests {
         // `fuzz` accepts any `SchedulerFactory` directly — a userspace scheduler
         // needs no `MutationScheduler` wrapper and no pool.
         let result = try await fuzz(
-            duration: .seconds(0.3),
+            duration: .seconds(10),
             persistence: .ephemeral,
             scheduler: GenerativeOnlyFactory(),
-            parallelism: 1
+            parallelism: 1,
+            plugins: {
+                var drainedIterations = 0
+                return [FuzzPlugin<Int>(id: "stop-after-generation", handleSync: { event in
+                    guard case let .iteration(context) = event, context.queueCount == 0 else { return [] }
+                    drainedIterations += 1
+                    return drainedIterations == 2 ? [.stop(.init(reason: .custom("generated")))] : []
+                })]
+            }
         ) { (input: Int) in
             blackHole(input)
         }
 
         // It ran inputs (the engine never assumed a pool) and retained none.
-        #expect(result.stats.totalInputs > 0)
+        #expect(result.stats.generations == 1)
         #expect(result.corpus.count == 0)
     }
 }
