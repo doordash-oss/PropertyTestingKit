@@ -8,7 +8,7 @@
 
 ## Building
 - Use Swift 6.3.3 or later.
-- Build with `BENCHMARK_DISABLE_JEMALLOC=1 swift build`.
+- Build with `swift build`.
 
 ## Debugging
 - If you're debugging a crash, you will not be able to do so without identifying the stack trace. Use `lldb` to get the stack trace and then use `bt` to print it.
@@ -17,7 +17,7 @@
 ## Testing
 - When testing, write the full output to a file and then analyze it. Do not use `head` or `tail` during the test run. You will lose information that may be useful for debugging.
 - We do not care about logic in our mock dependencies. Most of the time methods should be replaced with spies.
-- Run the suite with `BENCHMARK_DISABLE_JEMALLOC=1 swift test`. Use `--filter PropertyTestingKitTests` to run the main suite.
+- Run the suite with `swift test`. Use `--filter PropertyTestingKitTests` to run the main suite.
 - You can try to find flaky tests by running `./scripts/test-until-failure.sh PropertyTestingKitTests 100` which will run the `PropertyTestingKitTests` target 100 times until it fails.
   - The test-until-failure script places output in `/tmp/test-failure-run{N}.log`. Look for failures there.
 - The test filter uses the method name, not the human readable name.

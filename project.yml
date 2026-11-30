@@ -42,9 +42,9 @@ packages:
   FunctionSpy:
     url: https://github.com/twof/FunctionSpy.git
     from: 1.2.0
-  package-benchmark:
-    url: https://github.com/ordo-one/package-benchmark.git
-    from: 1.27.3
+  benchmark:
+    url: https://github.com/ordo-one/benchmark.git
+    from: 1.39.1
 targets:
   # C target for value profile hooks.
   # MUST be dynamic (framework): the hooks hold process-global state (guard
@@ -446,17 +446,21 @@ targets:
       - path: Benchmarks/CoverageBenchmarks
         excludes:
           - "**/Corpus/**"
+      - path: Benchmarks/XcodeBenchmarkRunner.swift
     dependencies:
       - framework: Vendor/CLLVMSymbolizer.xcframework
         embed: false
       - target: SanCovHooks
         link: true
       - target: PropertyTestingKit
-      - package: package-benchmark
+      - package: benchmark
         product: Benchmark
     settings:
       base:
         PRODUCT_NAME: CoverageBenchmarks
+        LD_RUNPATH_SEARCH_PATHS:
+          - $(inherited)
+          - $(PLATFORM_DIR)/Developer/Library/Frameworks
         # Enable sanitizer coverage instrumentation for fuzzing
         OTHER_SWIFT_FLAGS: >-
           $(inherited)
@@ -476,17 +480,21 @@ targets:
     platform: macOS
     sources:
       - path: Benchmarks/ProfiledBenchmark
+      - path: Benchmarks/XcodeBenchmarkRunner.swift
     dependencies:
       - framework: Vendor/CLLVMSymbolizer.xcframework
         embed: false
       - target: SanCovHooks
         link: true
       - target: PropertyTestingKit
-      - package: package-benchmark
+      - package: benchmark
         product: Benchmark
     settings:
       base:
         PRODUCT_NAME: ProfiledBenchmark
+        LD_RUNPATH_SEARCH_PATHS:
+          - $(inherited)
+          - $(PLATFORM_DIR)/Developer/Library/Frameworks
         # Enable sanitizer coverage instrumentation for fuzzing
         OTHER_SWIFT_FLAGS: >-
           $(inherited)

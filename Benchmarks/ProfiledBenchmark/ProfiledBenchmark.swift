@@ -4,7 +4,7 @@
 //
 //  Performance benchmarks for profiling with Instruments.
 //
-//  Build with local toolchain: TOOLCHAINS=org.swift.local swift build -c release --product ProfiledBenchmark
+//  Build: swift build -c release --product ProfiledBenchmark
 //  Run: swift package benchmark
 //
 

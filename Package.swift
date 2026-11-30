@@ -35,7 +35,7 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-collections.git", from: "1.1.0"),
         .package(url: "https://github.com/apple/swift-atomics.git", from: "1.2.0"),
         .package(url: "https://github.com/pointfreeco/swift-clocks.git", from: "1.0.0"),
-        .package(url: "https://github.com/alex-reilly-dd/package-benchmark.git", branch: "runtime_forwarding"),
+        .package(url: "https://github.com/ordo-one/benchmark.git", from: "1.39.1"),
     ],
     targets: [
         // C module for SanitizerCoverage hooks
@@ -221,7 +221,7 @@ package.targets += [
     .executableTarget(
         name: "CoverageBenchmarks",
         dependencies: [
-            .product(name: "Benchmark", package: "package-benchmark"),
+            .product(name: "Benchmark", package: "benchmark"),
             "PropertyTestingKit",
         ],
         path: "Benchmarks/CoverageBenchmarks",
@@ -237,13 +237,13 @@ package.targets += [
         ],
         linkerSettings: benchmarkLinkerSettings,
         plugins: [
-            .plugin(name: "BenchmarkPlugin", package: "package-benchmark")
+            .plugin(name: "BenchmarkPlugin", package: "benchmark")
         ]
     ),
     .executableTarget(
         name: "ProfiledBenchmark",
         dependencies: [
-            .product(name: "Benchmark", package: "package-benchmark"),
+            .product(name: "Benchmark", package: "benchmark"),
             "PropertyTestingKit",
         ],
         path: "Benchmarks/ProfiledBenchmark",
@@ -256,7 +256,7 @@ package.targets += [
         ],
         linkerSettings: benchmarkLinkerSettings,
         plugins: [
-            .plugin(name: "BenchmarkPlugin", package: "package-benchmark")
+            .plugin(name: "BenchmarkPlugin", package: "benchmark")
         ]
     )
 ]

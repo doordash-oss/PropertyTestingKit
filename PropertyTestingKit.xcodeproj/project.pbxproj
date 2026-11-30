@@ -91,6 +91,7 @@
 		4663EC7618D3511158524207 /* RaceConditionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 797B369A783CF8DA4F7C9190 /* RaceConditionTests.swift */; };
 		4B20768005EE54597E64312B /* CoverageDeterminismTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3593C7A78C4DB15293ED6F47 /* CoverageDeterminismTest.swift */; };
 		4B46C972C1518B04075D7EED /* DWARFSymbolizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F1917814603DE56511E5F24 /* DWARFSymbolizer.swift */; };
+		4C41F90922E433818DD28567 /* XcodeBenchmarkRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41F409F1533CF15674AFAAAC /* XcodeBenchmarkRunner.swift */; };
 		4CD221E7828FFFA5D503E515 /* GenericTimerPollerReproductionTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 779153C9B2EE2604BB0510F4 /* GenericTimerPollerReproductionTest.swift */; };
 		4D084EAD4D986C3036915DA8 /* Dependencies in Frameworks */ = {isa = PBXBuildFile; productRef = ACF4244C122A62263A93B0DE /* Dependencies */; };
 		4E80F115414D70956138C81C /* UInt8+MutatorProviding.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE585F0A050A5BF56B67442E /* UInt8+MutatorProviding.swift */; };
@@ -126,6 +127,7 @@
 		699B38A3B7C7104055FCE349 /* ArraySequenceInsertionMutator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A0C816E3E7C04A2F173CCAF /* ArraySequenceInsertionMutator.swift */; };
 		6A0F5613921D49D2A8E2E295 /* TrieEdgeHookTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6528B38B2BEED018604E6FC /* TrieEdgeHookTests.swift */; };
 		6A10CEAD75E37BA62F768048 /* SanCovHooks.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 662FDA7546F253A8CAE418AB /* SanCovHooks.framework */; };
+		6B04FD1AE42E9CCDD4D30D26 /* XcodeBenchmarkRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41F409F1533CF15674AFAAAC /* XcodeBenchmarkRunner.swift */; };
 		6C92AFA4A8A89008D14C5645 /* SanCovIsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34658F2420967EA35E38058D /* SanCovIsolationTests.swift */; };
 		6CB2ABCF9D35BB094D3D11ED /* FuzzStatsAccountingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8955074B94D7B6D470F922F2 /* FuzzStatsAccountingTests.swift */; };
 		6CD0FA53019EDA7916CADDFB /* InterleavingContrastTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AB4321B41C4D8E4DA5D3BA0 /* InterleavingContrastTest.swift */; };
@@ -651,6 +653,7 @@
 		3F1917814603DE56511E5F24 /* DWARFSymbolizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DWARFSymbolizer.swift; sourceTree = "<group>"; };
 		3F2C248AA992042CBD7C555D /* RoutingBranchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutingBranchTests.swift; sourceTree = "<group>"; };
 		41D46FE2CA83F10C2DE9B2F1 /* ck_ht.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ck_ht.h; sourceTree = "<group>"; };
+		41F409F1533CF15674AFAAAC /* XcodeBenchmarkRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XcodeBenchmarkRunner.swift; sourceTree = "<group>"; };
 		43B310BD1F88DB6894FF1F29 /* SignatureMatchStrategy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignatureMatchStrategy.swift; sourceTree = "<group>"; };
 		447218A4047DEE5BBB9EFF09 /* Shrinkable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shrinkable.swift; sourceTree = "<group>"; };
 		48E05741C671DFC85D8A63A2 /* MutationScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MutationScheduler.swift; sourceTree = "<group>"; };
@@ -1042,6 +1045,7 @@
 		23F43A795965F6FB0B6C1005 = {
 			isa = PBXGroup;
 			children = (
+				5B5F482487569DD817A5607E /* Benchmarks */,
 				D90E9AECF33092EB6E4921C9 /* CoverageBenchmarks */,
 				EB6307F8963C641596049BFF /* CScheduleHooks */,
 				B46DBC0B337328C17B406B4F /* EdgeHooks */,
@@ -1283,6 +1287,14 @@
 				FF840C500FFAB067BC638703 /* ck_pr.h */,
 			);
 			path = ppc64;
+			sourceTree = "<group>";
+		};
+		5B5F482487569DD817A5607E /* Benchmarks */ = {
+			isa = PBXGroup;
+			children = (
+				41F409F1533CF15674AFAAAC /* XcodeBenchmarkRunner.swift */,
+			);
+			path = Benchmarks;
 			sourceTree = "<group>";
 		};
 		6550B205DDC57BD20D304EB7 /* ScheduleControl */ = {
@@ -2097,7 +2109,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				1210619D1E73774D621E2E7E /* XCRemoteSwiftPackageReference "FunctionSpy" */,
-				E3D499669E4759325EF6414E /* XCRemoteSwiftPackageReference "package-benchmark" */,
+				8AA8BA234BECA605234981F2 /* XCRemoteSwiftPackageReference "benchmark" */,
 				34323B18795746D81DB67B48 /* XCRemoteSwiftPackageReference "swift-atomics" */,
 				26BCDD198EBC142211D409DE /* XCRemoteSwiftPackageReference "swift-clocks" */,
 				43F21DAA57223F47B9FE88F4 /* XCRemoteSwiftPackageReference "swift-collections" */,
@@ -2276,6 +2288,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				8583A6B9CC8AE06E1F34F8C4 /* CoverageBenchmarks.swift in Sources */,
+				4C41F90922E433818DD28567 /* XcodeBenchmarkRunner.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2303,6 +2316,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E7500FB62C682AC6EC216A82 /* ProfiledBenchmark.swift in Sources */,
+				6B04FD1AE42E9CCDD4D30D26 /* XcodeBenchmarkRunner.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2641,7 +2655,7 @@
 				);
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
-					"@executable_path/../Frameworks",
+					"$(PLATFORM_DIR)/Developer/Library/Frameworks",
 				);
 				OTHER_LDFLAGS = "$(inherited) -fsanitize=undefined";
 				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table";
@@ -2990,7 +3004,7 @@
 				);
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
-					"@executable_path/../Frameworks",
+					"$(PLATFORM_DIR)/Developer/Library/Frameworks",
 				);
 				OTHER_LDFLAGS = "$(inherited) -fsanitize=undefined";
 				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table";
@@ -3273,7 +3287,7 @@
 				);
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
-					"@executable_path/../Frameworks",
+					"$(PLATFORM_DIR)/Developer/Library/Frameworks",
 				);
 				OTHER_LDFLAGS = "$(inherited) -fsanitize=undefined";
 				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table";
@@ -3322,7 +3336,7 @@
 				);
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
-					"@executable_path/../Frameworks",
+					"$(PLATFORM_DIR)/Developer/Library/Frameworks",
 				);
 				OTHER_LDFLAGS = "$(inherited) -fsanitize=undefined";
 				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table";
@@ -3739,20 +3753,20 @@
 				minimumVersion = 1.1.0;
 			};
 		};
+		8AA8BA234BECA605234981F2 /* XCRemoteSwiftPackageReference "benchmark" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/ordo-one/benchmark.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.39.1;
+			};
+		};
 		8F542FCA7815061F84A8ED91 /* XCRemoteSwiftPackageReference "swift-concurrency-extras" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/pointfreeco/swift-concurrency-extras.git";
 			requirement = {
 				kind = upToNextMajorVersion;
 				minimumVersion = 1.0.0;
-			};
-		};
-		E3D499669E4759325EF6414E /* XCRemoteSwiftPackageReference "package-benchmark" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/ordo-one/package-benchmark.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 1.27.3;
 			};
 		};
 		FE7753DCDC2B738759F3B507 /* XCRemoteSwiftPackageReference "swift-dependencies" */ = {
@@ -3848,7 +3862,7 @@
 		};
 		E6A87E5EFC33D405ECEDD0E1 /* Benchmark */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = E3D499669E4759325EF6414E /* XCRemoteSwiftPackageReference "package-benchmark" */;
+			package = 8AA8BA234BECA605234981F2 /* XCRemoteSwiftPackageReference "benchmark" */;
 			productName = Benchmark;
 		};
 		ED638EEB32787F0136CC6158 /* DequeModule */ = {
@@ -3873,7 +3887,7 @@
 		};
 		FD911ACF527827DA331405BD /* Benchmark */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = E3D499669E4759325EF6414E /* XCRemoteSwiftPackageReference "package-benchmark" */;
+			package = 8AA8BA234BECA605234981F2 /* XCRemoteSwiftPackageReference "benchmark" */;
 			productName = Benchmark;
 		};
 /* End XCSwiftPackageProductDependency section */
