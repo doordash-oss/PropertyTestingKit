@@ -525,6 +525,7 @@ mutation scheduler and coverage strategy, and an empty list of event plugins.
 The `ScheduleControl` module controls the order in which tasks run.
 See the [TLA+ models](Models/ScheduleControl/README.md) for session routing and drain progress.
 The [PathTrie model](Models/PathTrie/README.md) covers first-hit recording, reset, and replay.
+For inherited routing during teardown and address reuse, see the [coverage context lifetime model](Models/CoverageContext/README.md).
 
 ### Building with Coverage
 
