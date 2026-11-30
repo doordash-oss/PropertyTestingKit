@@ -356,7 +356,7 @@ public enum SessionTag {
 
 /// Errors thrown by `ScheduleController.run`.
 public enum ScheduleControlError: Error, CustomStringConvertible {
-    /// The test did not complete within `limit` dispatches or consecutive idle timeouts.
+    /// The scheduled run reached `limit` dispatches or consecutive idle timeouts.
     case drainStepLimitExceeded(Int)
 
     public var description: String {
@@ -396,7 +396,39 @@ public enum ScheduleController {
         return (Int(scheduleBytes[byteIndex]) % pendingCount, byteIndex + 1)
     }
 
+    /// Starts a detached task and includes it in the current schedule-controlled run.
+    /// The task inherits the scheduler's context. Other task locals and actor isolation
+    /// follow the rules of `Task.detached`.
+    @discardableResult
+    public static func detached<Success: Sendable>(
+        priority: TaskPriority? = nil,
+        operation: @escaping @Sendable () async -> Success
+    ) -> Task<Success, Never> {
+        guard let lifetime = TestLifetime.current else {
+            return Task.detached(priority: priority, operation: operation)
+        }
+        return Task.detached(priority: priority) {
+            await lifetime.runDetached(operation)
+        }
+    }
+
+    /// Starts a scheduled detached task. Await the returned task to receive its error.
+    @discardableResult
+    public static func detached<Success: Sendable>(
+        priority: TaskPriority? = nil,
+        operation: @escaping @Sendable () async throws -> Success
+    ) -> Task<Success, any Error> {
+        guard let lifetime = TestLifetime.current else {
+            return Task.detached(priority: priority, operation: operation)
+        }
+        return Task.detached(priority: priority) {
+            try await lifetime.runDetached(operation)
+        }
+    }
+
     /// Execute `test` under schedule control.
+    /// The drain waits for the body, tasks that inherit its task locals, and tasks
+    /// started with `ScheduleController.detached`. Stop background loops before returning.
     ///
     /// - Parameters:
     ///   - scheduleBytes: Bytes that guide scheduling decisions.
@@ -455,15 +487,16 @@ public enum ScheduleController {
                 sessions[sessionID] = session
             }
 
-            // Launch test — Task {} inherits session task local
             let testTask = Task {
-                do {
-                    try await test()
-                } catch {
-                    completion.setError(error)
+                await TestLifetime.$current.withValue(
+                    TestLifetime(sessionID: sessionID, completion: completion, jobArrived: session.jobArrived)
+                ) {
+                    do {
+                        try await test()
+                    } catch {
+                        completion.setError(error)
+                    }
                 }
-                completion.markCompleted()
-                session.jobArrived.signal()
             }
 
             // Drain loop on cooperative pool thread.
@@ -624,4 +657,36 @@ private final class TestCompletion: @unchecked Sendable {
     var error: (any Error)? { _lock.withLock { $0.error } }
     func markCompleted() { _lock.withLock { $0.completed = true } }
     func setError(_ error: any Error) { _lock.withLock { $0.error = error } }
+}
+
+/// One reference is bound in the body. Swift copies it into each unstructured
+/// task that inherits task locals and releases the copy when the task finishes.
+/// A suspended task keeps its reference even when the drain has no queued jobs.
+private final class TestLifetime: Sendable {
+    @TaskLocal static var current: TestLifetime?
+
+    private let sessionID: Int
+    private let completion: TestCompletion
+    private let jobArrived: DispatchSemaphore
+
+    init(sessionID: Int, completion: TestCompletion, jobArrived: DispatchSemaphore) {
+        self.sessionID = sessionID
+        self.completion = completion
+        self.jobArrived = jobArrived
+    }
+
+    func runDetached<Success: Sendable>(
+        _ operation: @Sendable () async throws -> Success
+    ) async rethrows -> Success {
+        try await SessionTag.$id.withValue(sessionID) {
+            try await Self.$current.withValue(self) {
+                try await operation()
+            }
+        }
+    }
+
+    deinit {
+        completion.markCompleted()
+        jobArrived.signal()
+    }
 }

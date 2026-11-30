@@ -264,10 +264,11 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
                         // coverage-specific context here.
                         try await withProbeExecutionScopes(probes[...]) {
                             if let bytes = currentScheduleBytes {
-                                try await ScheduleController.run(
-                                    scheduleBytes: bytes
-                                ) {
-                                    try await testWithIssueCapture((repeat each input))
+                                // Read the assertion result after the drain joins inherited tasks.
+                                try await captureIssue {
+                                    try await ScheduleController.run(scheduleBytes: bytes) { [test] in
+                                        try await test((repeat each input))
+                                    }
                                 }
                             } else {
                                 try await testWithIssueCapture((repeat each input))

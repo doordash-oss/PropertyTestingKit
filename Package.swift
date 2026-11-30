@@ -28,6 +28,10 @@ let package = Package(
             name: "FuzzCore",
             targets: ["FuzzCore"]
         ),
+        .library(
+            name: "ScheduleControl",
+            targets: ["ScheduleControl"]
+        ),
     ],
     dependencies: [
         .package(url: "https://github.com/pointfreeco/swift-dependencies.git", from: "1.6.0"),

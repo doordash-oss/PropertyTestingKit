@@ -459,6 +459,53 @@ struct GenericTimerPollerFuzzTests {
         }
     }
 
+    @Test("Scheduled polling replays manual clock ticks and shuts down", .timeLimit(.minutes(1)))
+    func scheduledPollingWithManualClock() async throws {
+        let scheduleBytes: [UInt8] = [0, 1, 2, 0, 1, 2]
+        for _ in 0..<2 {
+            let clock = PollerTestClock()
+            let start = clock.now
+            let ticks = Mutex<[Duration]>([])
+            let released = Mutex(false)
+
+            try await withDependencies {
+                $0.continuousClock = clock
+            } operation: {
+                try await ScheduleController.run(scheduleBytes: scheduleBytes) {
+                    let poller = GenericTimerPoller(defaultInterval: .seconds(1))
+                    await poller.onDeinit { released.withLock { $0 = true } }
+                    let sub = await poller.subscribe { @Sendable in
+                        ticks.withLock { $0.append(start.duration(to: clock.now)) }
+                    }
+                    var updates = await poller.stream.makeAsyncIterator()
+                    var sleeps = clock.sleepDeadlines.stream.makeAsyncIterator()
+                    await poller.startPolling()
+                    #expect(await updates.next() != nil)
+                    #expect(ticks.withLock { $0 } == [.zero])
+
+                    #expect(await sleeps.next() == start.advanced(by: .seconds(1)))
+                    clock.advance(by: .milliseconds(500))
+                    #expect(ticks.withLock { $0 } == [.zero])
+                    clock.advance(by: .milliseconds(500))
+                    #expect(await updates.next() != nil)
+                    #expect(await sleeps.next() == start.advanced(by: .seconds(2)))
+                    clock.advance(by: .seconds(1))
+                    #expect(await updates.next() != nil)
+
+                    #expect(await sleeps.next() == start.advanced(by: .seconds(3)))
+                    await poller.stopPolling()
+                    #expect(await updates.next() == nil)
+                    sub.cancel()
+                }
+            }
+
+            #expect(released.withLock { $0 })
+            #expect(!clock.hasPendingSleep)
+            clock.advance(by: .seconds(1))
+            #expect(ticks.withLock { $0 } == [.zero, .seconds(1), .seconds(2)])
+        }
+    }
+
     @Test("Poller deinits when all external references are dropped")
     func pollerDoesNotLeak() async throws {
         let deinited = Mutex(false)
@@ -492,6 +539,49 @@ struct GenericTimerPollerFuzzTests {
 
             #expect(deinited.withLock { $0 }, "Poller should deinit after subscription cancelled")
         }
+    }
+}
+
+/// A clock for one polling loop. It reports each sleep after storing the wakeup.
+private final class PollerTestClock: Clock, Sendable {
+    typealias Instant = ContinuousClock.Instant
+
+    private struct State {
+        var now = ContinuousClock.now
+        var sleep: (deadline: Instant, wakeup: AsyncStream<Void>.Continuation)?
+    }
+
+    private let state = Mutex(State())
+    let sleepDeadlines = AsyncStream<Instant>.makeStream()
+
+    var now: Instant { state.withLock { $0.now } }
+    var minimumResolution: Duration { .nanoseconds(1) }
+    var hasPendingSleep: Bool { state.withLock { $0.sleep != nil } }
+
+    func sleep(until deadline: Instant, tolerance: Duration?) async throws {
+        try Task.checkCancellation()
+        let wakeup = AsyncStream<Void>.makeStream()
+        let shouldWait = state.withLock { state in
+            guard deadline > state.now else { return false }
+            precondition(state.sleep == nil)
+            state.sleep = (deadline, wakeup.continuation)
+            return true
+        }
+        guard shouldWait else { return }
+        defer { state.withLock { $0.sleep = nil } }
+        sleepDeadlines.continuation.yield(deadline)
+        var iterator = wakeup.stream.makeAsyncIterator()
+        await iterator.next()
+        try Task.checkCancellation()
+    }
+
+    func advance(by duration: Duration) {
+        let wakeup = state.withLock { state -> AsyncStream<Void>.Continuation? in
+            state.now = state.now.advanced(by: duration)
+            guard let sleep = state.sleep, sleep.deadline <= state.now else { return nil }
+            return sleep.wakeup
+        }
+        wakeup?.finish()
     }
 }
 
