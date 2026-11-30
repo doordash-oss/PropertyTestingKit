@@ -285,6 +285,7 @@ struct CoverageGapDetectorTests {
     @Test("Realistic coverage gap test")
     func realisticCoverageGapTest() async throws {
         // Use a hash-based check that value profile can't solve easily
+        let functionAnchor = #line
         @Sendable
         func partiallyCoveredFunction(input: Int) {
             // Simple hash to defeat value profile guidance
@@ -305,8 +306,8 @@ struct CoverageGapDetectorTests {
 
         // This test intentionally creates a coverage gap to verify detection works.
         // The detector reports the edge AFTER the unreachable body — i.e. the line
-        // of the `} else if input < 0 {` above. Update if the function above is edited.
-        let expectedLine = 299
+        // of the `} else if input < 0 {` above. Keep the offset relative to the fixture.
+        let expectedLine = functionAnchor + 12
 
         // Realistic regression test: replay the on-disk corpus
         // (Corpus/realisticCoverageGapTest/corpus.json = [[0],[-1]]; 0 → `else`,
