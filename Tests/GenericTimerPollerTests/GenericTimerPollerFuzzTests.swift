@@ -405,66 +405,50 @@ struct GenericTimerPollerFuzzTests {
 
             // Verify reproducibility: replay each corpus entry TWICE with its
             // saved schedule bytes and confirm both replays produce identical
-            // coverage. We compare replay-vs-replay (not original-vs-replay)
-            // because the fuzz engine uses CoverageInheritance (task-local) while
-            // replay uses g_target_context (thread-local), which capture
-            // slightly different edge sets.
-            let replayCtx = SanCovCounters.beginMeasurement()
+            // coverage in the poller itself. The same helper drives both replays.
+            let replayCtx = SanCovCounters.MeasurementContext.isolatedTestInstance()
+            defer { sancov_release_for_testing(replayCtx.rawContext) }
+
+            func replay(_ input: ConstantPollerInput, scheduleBytes: [UInt8]) async throws -> Set<UInt32> {
+                SanCovCounters.resetCoverage(replayCtx)
+                try await ScheduleController.run(
+                    scheduleBytes: scheduleBytes,
+                    coverageContext: replayCtx.rawContext
+                ) {
+                    let poller = GenericTimerPoller(defaultInterval: .microseconds(100))
+                    await withTaskGroup(of: Void.self) { group in
+                        group.addTask { await executeLane(input.lane1, on: poller) }
+                        group.addTask { await executeLane(input.lane2, on: poller) }
+                    }
+                }
+                let snapshot = try SanCovCounters.snapshotCoveredArrays(with: replayCtx)
+                return Set(SanCovCounters.edges(snapshot.indices, inSwiftModule: "GenericTimerPoller"))
+            }
 
             var reproducible = 0
             var nonReproducible = 0
-
             for entry in result.corpus.entries {
                 guard let scheduleBytes = entry.scheduleBytes else {
                     nonReproducible += 1
                     continue
                 }
 
-                // Replay 1
-                SanCovCounters.resetCoverage(replayCtx)
-                try await ScheduleController.run(
-                    scheduleBytes: scheduleBytes,
-                    coverageContext: replayCtx.rawContext
-                ) {
-                    let poller = GenericTimerPoller(defaultInterval: .microseconds(100))
-                    await withTaskGroup(of: Void.self) { group in
-                        group.addTask { await executeLane(entry.input.lane1, on: poller) }
-                        group.addTask { await executeLane(entry.input.lane2, on: poller) }
-                    }
-                }
-                let replay1 = try SanCovCounters.snapshotCoveredArrays(with: replayCtx)
+                let replay1 = try await replay(entry.input, scheduleBytes: scheduleBytes)
+                let replay2 = try await replay(entry.input, scheduleBytes: scheduleBytes)
+                try #require(!replay1.isEmpty)
 
-                // Replay 2
-                SanCovCounters.resetCoverage(replayCtx)
-                try await ScheduleController.run(
-                    scheduleBytes: scheduleBytes,
-                    coverageContext: replayCtx.rawContext
-                ) {
-                    let poller = GenericTimerPoller(defaultInterval: .microseconds(100))
-                    await withTaskGroup(of: Void.self) { group in
-                        group.addTask { await executeLane(entry.input.lane1, on: poller) }
-                        group.addTask { await executeLane(entry.input.lane2, on: poller) }
-                    }
-                }
-                let replay2 = try SanCovCounters.snapshotCoveredArrays(with: replayCtx)
-
-                let set1 = Set(replay1.indices)
-                let set2 = Set(replay2.indices)
-
-                if set1 == set2 {
+                if replay1 == replay2 {
                     reproducible += 1
                 } else {
                     nonReproducible += 1
                     if nonReproducible <= 2 {
-                        let missing = set1.subtracting(set2)
-                        let extra = set2.subtracting(set1)
+                        let missing = replay1.subtracting(replay2)
+                        let extra = replay2.subtracting(replay1)
                         print("Non-reproducible: replay1 \(replay1.count) edges, replay2 \(replay2.count) edges")
                         print("  only in replay1: \(missing.count), only in replay2: \(extra.count)")
                     }
                 }
             }
-
-            SanCovCounters.endMeasurement(replayCtx)
 
             print("Reproducibility: \(reproducible)/\(corpusCount) reproducible, \(nonReproducible) non-reproducible")
 

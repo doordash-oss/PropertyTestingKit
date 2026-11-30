@@ -135,7 +135,7 @@ struct FuzzAPITests {
     @Test func pluginQueuesAnInputWithMixedTypes() async throws {
         let result = try await fuzz(
             seeds: [(42, "seed")],
-            duration: .seconds(1),
+            duration: .seconds(60),
             persistence: .ephemeral,
             coverageStrategy: .alwaysInteresting,
             parallelism: 1,
@@ -158,6 +158,7 @@ struct FuzzAPITests {
             }
         }
 
+        #expect(result.stats.stopReason.rawValue == "queued input ran")
         #expect(result.corpus.entries.contains { $0.input == (73, "queued") })
     }
 

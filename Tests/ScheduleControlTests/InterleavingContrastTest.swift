@@ -37,7 +37,7 @@ private func logEntry(_ label: String) {
 /// CPU busy-work between edge hits. Spreads each lane's edge first-hits out over
 /// wall-clock time so two lanes running in parallel genuinely interleave their
 /// edge recording (rather than one lane finishing before the other starts).
-@inline(never) private func spin(_ n: Int) -> Int {
+@_optimize(none) @inline(never) private func spin(_ n: Int) -> Int {
     var s = 0
     for i in 0..<n { s = (s &+ i) &* 2_654_435_761 &+ (s &>> 3) }
     return s
@@ -128,7 +128,7 @@ struct InterleavingContrastTest {
         for i in 0..<iters {
             SanCovCounters.resetCoverage(ctx)
 
-            let ctxBits = UInt(bitPattern: ctx.rawContext)
+            let ctxBits = ctx.inheritanceHandle
             await CoverageInheritance.$context.withValue(ctxBits) {
                 CoverageInheritance.captureKeyIfNeeded(contextBits: ctxBits)
                 await Self.body()

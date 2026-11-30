@@ -258,10 +258,11 @@ struct DeterminismIsolationTest {
         }
 
         // Use a SINGLE measurement context, reset between runs (matches fuzz engine pattern)
-        let ctx = SanCovCounters.beginMeasurement()
+        let ctx = SanCovCounters.MeasurementContext.isolatedTestInstance()
+        defer { sancov_release_for_testing(ctx.rawContext) }
 
         // Run 1001 times: first run is reference, remaining 1000 compare
-        var reference: SparseCoverage?
+        var reference: [UInt32]?
         var mismatches = 0
         for i in 0..<1001 {
             SanCovCounters.resetCoverage(ctx)
@@ -271,21 +272,24 @@ struct DeterminismIsolationTest {
             ) {
                 await pollerBody()
             }
-            let coverage = try SanCovCounters.snapshotCoveredArrays(with: ctx)
+            let snapshot = try SanCovCounters.snapshotCoveredArrays(with: ctx)
+            // Specialized standard library functions can branch on randomized UUID hashes.
+            let coverage = SanCovCounters.edges(snapshot.indices, inSwiftModule: "GenericTimerPoller")
 
             if reference == nil {
+                try #require(!coverage.isEmpty)
                 reference = coverage
                 print("Reference: \(coverage.count) edges")
                 continue
             }
 
             guard let ref = reference else { continue }
-            if coverage.indices != ref.indices {
+            if coverage != ref {
                 mismatches += 1
                 if mismatches <= 2 {
                     print("Mismatch at run \(i): \(coverage.count) edges vs \(ref.count)")
-                    let refSet = Set(ref.indices)
-                    let runSet = Set(coverage.indices)
+                    let refSet = Set(ref)
+                    let runSet = Set(coverage)
                     let onlyRef = refSet.subtracting(runSet).sorted()
                     let onlyRun = runSet.subtracting(refSet).sorted()
                     print("  Only in ref (\(onlyRef.count)): \(onlyRef)")

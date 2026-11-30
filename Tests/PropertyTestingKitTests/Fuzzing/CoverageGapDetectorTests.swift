@@ -286,7 +286,7 @@ struct CoverageGapDetectorTests {
     func realisticCoverageGapTest() async throws {
         // Use a hash-based check that value profile can't solve easily
         let functionAnchor = #line
-        @Sendable
+        @Sendable @_optimize(none) @inline(never)
         func partiallyCoveredFunction(input: Int) {
             // Simple hash to defeat value profile guidance
             let hash = (input &* 31) ^ (input >> 4)
