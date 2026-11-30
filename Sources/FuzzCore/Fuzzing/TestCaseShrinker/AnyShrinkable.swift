@@ -21,8 +21,8 @@ protocol AnyShrinkable {
         position: Int,
         values: inout [Any],
         typeErasedTest: @escaping ([Any]) async -> ShrinkResult,
-        config: ShrinkConfig
-    ) async -> ShrinkStats
+        budget: inout ShrinkBudget
+    ) async -> (original: Int, minimized: Int)
 }
 
 /// Extension that provides shrinking for Shrinkable types.
@@ -31,12 +31,12 @@ extension AnyShrinkable where Self: Shrinkable & Sendable {
         position: Int,
         values: inout [Any],
         typeErasedTest: @escaping ([Any]) async -> ShrinkResult,
-        config: ShrinkConfig
-    ) async -> ShrinkStats {
+        budget: inout ShrinkBudget
+    ) async -> (original: Int, minimized: Int) {
         let capturedValues = values
 
         // Shrink with a test that validates candidates in the full tuple context
-        let (shrunk, componentStats) = await shrinkComponent(self, config: config) { candidate in
+        let shrunk = await TestCaseShrinker<Self>.shrink(input: self, budget: &budget) { candidate in
             // Build test array with candidate at this position
             var testValues = capturedValues
             testValues[position] = candidate
@@ -45,7 +45,7 @@ extension AnyShrinkable where Self: Shrinkable & Sendable {
 
         // Update the values array with the shrunk result
         values[position] = shrunk
-        return componentStats
+        return (shrinkableElementCount, shrunk.shrinkableElementCount)
     }
 }
 
