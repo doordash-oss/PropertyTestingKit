@@ -75,7 +75,7 @@ struct SimpleRingBuffer<Element>: ~Copyable {
         for (i, element) in array.enumerated() {
             storage.baseAddress!.advanced(by: i).initialize(to: element)
         }
-        tail = array.count
+        tail = array.count & (capacity - 1)
         _count = array.count
     }
 
