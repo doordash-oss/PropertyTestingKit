@@ -93,10 +93,9 @@ static bool sancov_is_valid_pointer(const void *ptr) {
 
 // Active measurement-context registry. Used as a value-matching fallback in the
 // chain walk when the captured @TaskLocal key lookup fails. The chain stores
-// `UInt(bitPattern: ctx.rawContext)` for CoverageInheritance.context, so a
-// chain ValueItem whose 64-bit value field matches a registered context pointer
-// reliably identifies the inheriting context — without needing a correct key
-// match. This is robust to any path that leaves `g_coverage_inheritance_key`
+// a generation-tagged handle for CoverageInheritance.context. A matching
+// pointer and generation identify the inheriting context without a key match.
+// This handles paths that leave `g_coverage_inheritance_key`
 // stale or unset (and to any case where swift_task_localValueGet returns NULL
 // even though the value is in the chain).
 //
@@ -669,6 +668,7 @@ static void ctx_release(SanCovMeasurementContext* ctx) {
             // with the last reference gone no thread can still dispatch into
             // this context, so releasing the data here can race nothing.
             release_recorder_data(ctx);
+            pthread_mutex_destroy(&ctx->recorder_mutex);
             cleanup_task_map(ctx);
             free(ctx->covered_indices);
             free(ctx);
@@ -733,9 +733,44 @@ static SanCovMeasurementContext* retain_inherited_if_valid(uint64_t handle) {
     return ctx;
 }
 
+static pthread_mutexattr_t recorder_mutex_attributes;
+static pthread_once_t recorder_mutex_once = PTHREAD_ONCE_INIT;
+
+static void init_recorder_mutex_attributes(void) {
+    // Instrumented observer code can record another hit on this thread.
+    // The observer gate skips the nested callback, while the bitmap still records it.
+    if (pthread_mutexattr_init(&recorder_mutex_attributes) != 0 ||
+        pthread_mutexattr_settype(&recorder_mutex_attributes, PTHREAD_MUTEX_RECURSIVE) != 0) {
+        abort();
+    }
+}
+
+static inline void lock_recorder(SanCovMeasurementContext *ctx) {
+    // Routing during an instrumented callback can replace this thread's TLS reference.
+    ctx_retain(ctx);
+    pthread_mutex_lock(&ctx->recorder_mutex);
+}
+
+bool sancov_context_lock_recorder(SanCovMeasurementContext *ctx) {
+    if (!ctx || !__atomic_load_n(&ctx->edge_recorder_bits, __ATOMIC_ACQUIRE)) {
+        return false;
+    }
+    lock_recorder(ctx);
+    return true;
+}
+
+void sancov_context_unlock_recorder(SanCovMeasurementContext *ctx) {
+    pthread_mutex_unlock(&ctx->recorder_mutex);
+    ctx_release(ctx);
+}
+
 // xmalloc does not zero: every freshly allocated context must start with the
 // recorder fields cleared (default recorder, no data, no lifecycle hooks).
 static void init_recorder_fields(SanCovMeasurementContext* ctx) {
+    pthread_once(&recorder_mutex_once, init_recorder_mutex_attributes);
+    if (pthread_mutex_init(&ctx->recorder_mutex, &recorder_mutex_attributes) != 0) {
+        abort();
+    }
     ctx->edge_recorder_bits = 0;
     ctx->recorder_data = NULL;
     ctx->recorder_reset_bits = 0;
@@ -800,11 +835,22 @@ SanCovMeasurementContext* sancov_create_dummy_context(void) {
     return ctx;
 }
 
+SanCovMeasurementContext* sancov_create_isolated_context_for_testing(void) {
+    SanCovMeasurementContext *ctx = sancov_create_dummy_context();
+    ctx->covered_indices_capacity = g_guard_count;
+    if (g_guard_count > 0) {
+        ctx->covered_indices = xmalloc(g_guard_count * sizeof(*ctx->covered_indices));
+        ctx->coverage_map = find_or_create_task_map(ctx);
+    }
+    return ctx;
+}
+
 /// Reset coverage for a measurement context (cheap memset, O(1) for covered_count).
 /// Used between iterations in the fuzz loop to avoid hash table insert/remove overhead.
 void sancov_reset_coverage(SanCovMeasurementContext* ctx) {
     if (ctx == NULL) return;
 
+    bool locked = sancov_context_lock_recorder(ctx);
     if (ctx->coverage_map != NULL && g_guard_count > 0) {
         memset(ctx->coverage_map, 0, g_guard_count);
     }
@@ -829,7 +875,9 @@ void sancov_reset_coverage(SanCovMeasurementContext* ctx) {
     if (reset) {
         reset(__atomic_load_n(&ctx->recorder_data, __ATOMIC_ACQUIRE));
     }
-
+    if (locked) {
+        sancov_context_unlock_recorder(ctx);
+    }
 }
 
 // Release the context's current recorder data through its release hook (if
@@ -1456,17 +1504,26 @@ void sancov_rebuild_covered_indices_from_map(SanCovMeasurementContext* ctx) {
 // with the __atomic builtins (a fn-ptr _Atomic is rejected; cast on load —
 // fn-ptr ↔ uintptr_t round-trips losslessly on every supported target, the
 // same assumption dlsym relies on).
-void sancov_dispatch_edge(uint32_t *guard) {
-    uint8_t* map = get_current_coverage_map();
-    SanCovMeasurementContext* ctx = tls_cached_measurement_context;
+static inline void dispatch_edge(uint32_t *guard, uint8_t *map, SanCovMeasurementContext *ctx) {
     if (ctx) {
         SanCovEdgeRecorder r = (SanCovEdgeRecorder)__atomic_load_n(&ctx->edge_recorder_bits, __ATOMIC_ACQUIRE);
         if (r) {
+            lock_recorder(ctx);
             r(guard, map, ctx);
+            sancov_context_unlock_recorder(ctx);
             return;
         }
     }
     sancov_recorder_default(guard, map, ctx);
+}
+
+void sancov_dispatch_edge(uint32_t *guard) {
+    uint8_t *map = get_current_coverage_map();
+    dispatch_edge(guard, map, tls_cached_measurement_context);
+}
+
+void sancov_dispatch_edge_for_testing(uint32_t *guard, SanCovMeasurementContext *ctx) {
+    dispatch_edge(guard, ctx->coverage_map, ctx);
 }
 
 // Forward declarations for lazy edge filter (defined later in file alongside

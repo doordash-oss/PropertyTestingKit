@@ -36,37 +36,27 @@ struct PathTrieStrategyTests {
         // Call setup BEFORE recording edges — this attaches the trie
         strategy.setup?(context)
 
-        // Simulate edges being hit during test execution
-        var g0: UInt32 = 0
-        var g1: UInt32 = 1
-        var g2: UInt32 = 2
-        sancov_dispatch_edge(&g0)
-        sancov_dispatch_edge(&g1)
-        sancov_dispatch_edge(&g2)
+        // Each pass runs through the same instrumented code after reset.
+        @inline(never)
+        func evaluatePass() -> CoverageAcceptance? {
+            coverageClient.resetCoverage(context)
+            var g0: UInt32 = 0
+            var g1: UInt32 = 1
+            var g2: UInt32 = 2
+            sancov_dispatch_edge(&g0)
+            sancov_dispatch_edge(&g1)
+            sancov_dispatch_edge(&g2)
+            return strategy.evaluate(context, coverageClient)
+        }
 
-        // Evaluate the strategy
-        let firstSparse = strategy.evaluate(context, coverageClient)
+        let firstSparse = evaluatePass()
+        let secondSparse = evaluatePass()
         if let s = firstSparse {
             corpus.mergeCoverageAndAdd(input: 42, scheduleBytes: nil, sparse: s.sparse)
         }
-        let didAdd = firstSparse != nil
 
-        #expect(didAdd, "First iteration should be interesting")
+        #expect(firstSparse != nil, "First iteration should be interesting")
         #expect(corpus.entries.count == 1, "Should have one corpus entry")
-
-        // Second iteration with the SAME edges should be a duplicate.
-        // If the trie recorded the path on iteration 1, this is not novel.
-        coverageClient.resetCoverage(context)
-        g0 = 0; g1 = 1; g2 = 2
-        sancov_dispatch_edge(&g0)
-        sancov_dispatch_edge(&g1)
-        sancov_dispatch_edge(&g2)
-
-        let didAddSecond = strategy.evaluate(context, coverageClient) != nil
-
-        #expect(
-            !didAddSecond,
-            "Same path should be duplicate — trie missed first iteration if this fails"
-        )
+        #expect(secondSparse == nil, "The same ordered edges form a duplicate path")
     }
 }

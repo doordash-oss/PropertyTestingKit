@@ -23,6 +23,7 @@
 #include <stddef.h>
 #include <stdbool.h>
 #include <stdatomic.h>
+#include <pthread.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -115,6 +116,8 @@ typedef struct {
     /// with recorder_data when the context is finally freed, or immediately
     /// when the recorder is replaced/cleared via sancov_context_set_recorder.
     uintptr_t recorder_release_bits;
+    /// Serializes edge recording and observer callbacks with reset and judgment.
+    pthread_mutex_t recorder_mutex;
 } SanCovMeasurementContext;
 
 /// Begin a measurement context for coverage isolation.
@@ -129,10 +132,21 @@ void sancov_end_measurement(SanCovMeasurementContext* context);
 /// Use this between iterations instead of end+begin to avoid hash table overhead.
 void sancov_reset_coverage(SanCovMeasurementContext* context);
 
+/// Protect an attached recorder and its bitmap during a synchronous judgment.
+/// Call sancov_context_unlock_recorder on the same thread if this returns true.
+bool sancov_context_lock_recorder(SanCovMeasurementContext* context);
+
+void sancov_context_unlock_recorder(SanCovMeasurementContext* context);
+
 /// Create a dummy measurement context for testing purposes.
 /// The returned context is not registered with any task and should only be used with mocks.
 /// Caller is responsible for freeing the returned pointer.
 SanCovMeasurementContext* sancov_create_dummy_context(void);
+
+/// TESTING ONLY: create a private measurement with a bitmap and covered indices.
+/// Feed it explicit edges or use it as a target context. Release the owner with
+/// sancov_release_for_testing.
+SanCovMeasurementContext* sancov_create_isolated_context_for_testing(void);
 
 /// TESTING ONLY: drop a context from the active-inheritance liveness set WITHOUT
 /// ending/freeing it. Lets a test reproduce the "straggler routes into an ended
@@ -277,6 +291,9 @@ void sancov_observer_exit(void);
 /// Called by __sanitizer_cov_trace_pc_guard for every recorded edge; public so
 /// tests can drive the real dispatch path with synthetic guards.
 void sancov_dispatch_edge(uint32_t* guard);
+
+/// TESTING ONLY: dispatch an edge into an explicit context.
+void sancov_dispatch_edge_for_testing(uint32_t* guard, SanCovMeasurementContext* context);
 
 /// TESTING ONLY: drive the manual task-local inheritance chain walk directly.
 /// Lets a test feed a fake task whose chain head is an unmapped (freed/poisoned)

@@ -122,6 +122,11 @@ extension CoverageStrategy {
             }
             : nil
         return CoverageEvaluator(setup: setup, evaluate: { context, coverageClient in
+            // Judge and snapshot while the recorder's bitmap and observer agree.
+            let locked = sancov_context_lock_recorder(context.rawContext)
+            defer {
+                if locked { sancov_context_unlock_recorder(context.rawContext) }
+            }
             // The snapshot is lazy: decisions that never read coverage (the
             // default .pathTrie judges with its own trie) reject without
             // paying the O(covered-edges) snapshot.

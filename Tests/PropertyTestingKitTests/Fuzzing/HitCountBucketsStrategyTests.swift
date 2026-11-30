@@ -25,24 +25,21 @@ import SanCovHooks
 @Suite("Hit-count buckets strategy")
 struct HitCountBucketsStrategyTests {
 
-    /// Fire one edge `hits` times and judge the run. Identical instrumented
-    /// code per pass (the loop's own edges track `hits` too — by design, that
-    /// noise lands in the same buckets as the dispatched edge).
+    /// Fire only the supplied edge and judge its hit count.
     private func firePass(
         _ evaluator: CoverageEvaluator,
         edge: UInt32,
         hits: Int,
         input: Int,
-        _ context: SanCovCounters.MeasurementContext,
+        _ recording: IsolatedEdgeRecording,
         _ coverageClient: CoverageCountersClient,
         _ corpus: Corpus<Int>
     ) -> Bool {
-        SanCovCounters.resetCoverage(context)
-        var guardValue = edge
+        recording.reset()
         for _ in 0..<hits {
-            sancov_dispatch_edge(&guardValue)
+            recording.fire(edge)
         }
-        let sparse = evaluator.evaluate(context, coverageClient)
+        let sparse = evaluator.evaluate(recording.context, coverageClient)
         if let s = sparse?.sparse {
             corpus.mergeCoverageAndAdd(input: input, scheduleBytes: nil, sparse: s)
         }
@@ -51,73 +48,73 @@ struct HitCountBucketsStrategyTests {
 
     @Test("First sight of an edge is interesting")
     func firstSightIsInteresting() {
-        let context = SanCovCounters.beginMeasurement()
-        defer { SanCovCounters.endMeasurement(context) }
+        let recording = IsolatedEdgeRecording()
+        let context = recording.context
         let coverageClient = CoverageCountersClient.liveValue
         let corpus = Corpus<Int>()
 
         let evaluator: CoverageEvaluator = CoverageStrategy.hitCountBuckets.makeEvaluator()
         evaluator.setup?(context)
 
-        #expect(firePass(evaluator, edge: 61, hits: 1, input: 1, context, coverageClient, corpus),
+        #expect(firePass(evaluator, edge: 61, hits: 1, input: 1, recording, coverageClient, corpus),
                 "An unseen edge's first bucket is always new")
         #expect(corpus.count == 1, "The interesting run joins the corpus")
     }
 
     @Test("An identical replay lands in known buckets and is not interesting")
     func identicalReplayIsNotInteresting() {
-        let context = SanCovCounters.beginMeasurement()
-        defer { SanCovCounters.endMeasurement(context) }
+        let recording = IsolatedEdgeRecording()
+        let context = recording.context
         let coverageClient = CoverageCountersClient.liveValue
         let corpus = Corpus<Int>()
 
         let evaluator: CoverageEvaluator = CoverageStrategy.hitCountBuckets.makeEvaluator()
         evaluator.setup?(context)
 
-        #expect(firePass(evaluator, edge: 62, hits: 1, input: 1, context, coverageClient, corpus),
+        #expect(firePass(evaluator, edge: 62, hits: 1, input: 1, recording, coverageClient, corpus),
                 "First pass covers unseen buckets")
-        #expect(!firePass(evaluator, edge: 62, hits: 1, input: 2, context, coverageClient, corpus),
+        #expect(!firePass(evaluator, edge: 62, hits: 1, input: 2, recording, coverageClient, corpus),
                 "A replay with identical hit counts brings no new bucket — and proves per-run counts reset between iterations")
     }
 
     @Test("A known edge hit a bucket-crossing number of times is interesting")
     func newBucketOnKnownEdgeIsInteresting() {
-        let context = SanCovCounters.beginMeasurement()
-        defer { SanCovCounters.endMeasurement(context) }
+        let recording = IsolatedEdgeRecording()
+        let context = recording.context
         let coverageClient = CoverageCountersClient.liveValue
         let corpus = Corpus<Int>()
 
         let evaluator: CoverageEvaluator = CoverageStrategy.hitCountBuckets.makeEvaluator()
         evaluator.setup?(context)
 
-        #expect(firePass(evaluator, edge: 63, hits: 1, input: 1, context, coverageClient, corpus),
+        #expect(firePass(evaluator, edge: 63, hits: 1, input: 1, recording, coverageClient, corpus),
                 "Count 1 = bucket {1}, unseen")
-        #expect(firePass(evaluator, edge: 63, hits: 2, input: 2, context, coverageClient, corpus),
+        #expect(firePass(evaluator, edge: 63, hits: 2, input: 2, recording, coverageClient, corpus),
                 "Count 2 = bucket {2}: a new bucket on a KNOWN edge must be interesting — this is what .newEdge cannot see")
     }
 
     @Test("Hit counts within an already-seen bucket are not interesting")
     func sameBucketDifferentCountIsNotInteresting() {
-        let context = SanCovCounters.beginMeasurement()
-        defer { SanCovCounters.endMeasurement(context) }
+        let recording = IsolatedEdgeRecording()
+        let context = recording.context
         let coverageClient = CoverageCountersClient.liveValue
         let corpus = Corpus<Int>()
 
         let evaluator: CoverageEvaluator = CoverageStrategy.hitCountBuckets.makeEvaluator()
         evaluator.setup?(context)
 
-        #expect(firePass(evaluator, edge: 64, hits: 4, input: 1, context, coverageClient, corpus),
+        #expect(firePass(evaluator, edge: 64, hits: 4, input: 1, recording, coverageClient, corpus),
                 "Count 4 = bucket {4-7}, unseen")
-        #expect(!firePass(evaluator, edge: 64, hits: 5, input: 2, context, coverageClient, corpus),
+        #expect(!firePass(evaluator, edge: 64, hits: 5, input: 2, recording, coverageClient, corpus),
                 "Count 5 is still bucket {4-7} — only the observed bucket was marked, not a threshold")
-        #expect(firePass(evaluator, edge: 64, hits: 2, input: 3, context, coverageClient, corpus),
+        #expect(firePass(evaluator, edge: 64, hits: 2, input: 3, recording, coverageClient, corpus),
                 "Count 2 = bucket {2} was never observed (buckets below a seen one are not implied)")
     }
 
     @Test("Bucket novelty state is per-engine")
     func bucketNoveltyIsPerEngine() {
-        let context = SanCovCounters.beginMeasurement()
-        defer { SanCovCounters.endMeasurement(context) }
+        let recording = IsolatedEdgeRecording()
+        let context = recording.context
         let coverageClient = CoverageCountersClient.liveValue
         let corpus = Corpus<Int>()
 
@@ -126,13 +123,13 @@ struct HitCountBucketsStrategyTests {
         let engine2: CoverageEvaluator = strategy.makeEvaluator()
         engine1.setup?(context)
 
-        #expect(firePass(engine1, edge: 65, hits: 1, input: 1, context, coverageClient, corpus),
+        #expect(firePass(engine1, edge: 65, hits: 1, input: 1, recording, coverageClient, corpus),
                 "Engine 1: first sight")
-        #expect(!firePass(engine1, edge: 65, hits: 1, input: 2, context, coverageClient, corpus),
+        #expect(!firePass(engine1, edge: 65, hits: 1, input: 2, recording, coverageClient, corpus),
                 "Engine 1: replay brings nothing new")
 
         engine2.setup?(context)
-        #expect(firePass(engine2, edge: 65, hits: 1, input: 3, context, coverageClient, corpus),
+        #expect(firePass(engine2, edge: 65, hits: 1, input: 3, recording, coverageClient, corpus),
                 "Engine 2 judges with its OWN bucket state — engine 1 having seen these buckets must not decide for it")
     }
 
