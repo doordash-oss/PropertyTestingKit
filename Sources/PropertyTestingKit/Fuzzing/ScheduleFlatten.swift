@@ -22,13 +22,9 @@ import Foundation
 /// extended input pack when schedule fuzzing. Generation and mutation delegate
 /// to `ScheduleByteMutator`, so schedule bytes are generated/mutated by the same
 /// engine machinery as user inputs.
-///
-/// - Parameter seedRng: RNG used to produce the mutator's initial seed schedule.
-///   Threaded in (rather than instantiated here) so the source of randomness is
-///   the injected `\.fastRNG` dependency.
-func makeScheduleByteMutator(using seedRng: inout FastRNG) -> Mutator<[UInt8]> {
+private func makeScheduleByteMutator(seeds: [[UInt8]]) -> Mutator<[UInt8]> {
     Mutator<[UInt8]>(
-        seeds: [ScheduleByteMutator.generate(using: &seedRng)],
+        seeds: seeds,
         mutate: { bytes, rng in ScheduleByteMutator.mutate(bytes, using: &rng) },
         generate: { rng in ScheduleByteMutator.generate(using: &rng) }
     )
@@ -120,13 +116,11 @@ private func makeScheduleCallbacks<each Extended: Sendable, each Input: Sendable
 
 /// Run schedule-fuzzing over the flattened pack `([UInt8], repeat each Input)`.
 ///
-/// Delegates to the coordinator's `runFuzz` over the extended pack with the
-/// schedule mutator prepended as element 0, so schedule bytes are generated,
-/// mutated, stored, and persisted by the same persistence/parallelism machinery
-/// as user inputs. The schedule byte extractor is threaded to the engine
-/// so each execution is wrapped in `ScheduleController.run`; the user's `test` is
-/// invoked with only its own tail via a peel wrapper. The result is peeled back
-/// to the user's pack, surfacing the schedule via `CorpusEntry.scheduleBytes`.
+/// Pass the extended pack to the corpus coordinator. Exploration can generate
+/// and mutate schedules as part of the input. Forced replay uses the saved
+/// schedule for each input. Both paths pass the schedule byte extractor to the
+/// engine so it can call `ScheduleController.run`. The test receives only its
+/// own inputs. The result exposes schedules through `CorpusEntry.scheduleBytes`.
 ///
 /// Schedule fuzzing forces a single engine (`parallelism: 1`): the schedule
 /// controller installs a process-global task-enqueue hook that cannot be shared.
@@ -137,7 +131,7 @@ func makeScheduledRun<each Input: Codable & Sendable>(
     mutators: (repeat Mutator<each Input>),
     seeds: [(repeat each Input)],
     corpusDir: URL,
-    persistence: CorpusPersistence,
+    mode: ResolvedFuzzMode,
     duration: Duration,
     verbose: Bool,
     coverageStrategy: CoverageStrategy,
@@ -148,18 +142,20 @@ func makeScheduledRun<each Input: Codable & Sendable>(
     line: Int,
     test: @escaping @Sendable ((repeat each Input)) async throws -> Void
 ) -> () async -> FuzzResult<repeat each Input> {
-    @Dependency(\.fastRNG) var fastRNG
-    var seedRng = fastRNG
-
-    let scheduleByteMutator = makeScheduleByteMutator(using: &seedRng)
-
-    // Extend each user seed with a fresh random schedule as element 0.
+    var scheduleSeeds: [[UInt8]] = []
     var extendedSeeds: [([UInt8], repeat each Input)] = []
-    extendedSeeds.reserveCapacity(seeds.count)
-    for seed in seeds {
-        let bytes = ScheduleByteMutator.generate(using: &seedRng)
-        extendedSeeds.append((bytes, repeat each seed))
+    if case .fuzz = mode {
+        @Dependency(\.fastRNG) var fastRNG
+        var seedRng = fastRNG
+        scheduleSeeds = [ScheduleByteMutator.generate(using: &seedRng)]
+        // Extend each user seed with a fresh schedule as element 0.
+        extendedSeeds.reserveCapacity(seeds.count)
+        for seed in seeds {
+            let bytes = ScheduleByteMutator.generate(using: &seedRng)
+            extendedSeeds.append((bytes, repeat each seed))
+        }
     }
+    let scheduleByteMutator = makeScheduleByteMutator(seeds: scheduleSeeds)
 
     let callbacks = makeScheduleCallbacks(
         extendedTypes: [UInt8].self, repeat (each Input).self,
@@ -174,7 +170,7 @@ func makeScheduledRun<each Input: Codable & Sendable>(
         callbacks: callbacks,
         inputTypes: repeat (each Input).self,
         corpusDir: corpusDir,
-        persistence: persistence,
+        mode: mode,
         duration: duration,
         verbose: verbose,
         coverageStrategy: coverageStrategy,
@@ -192,7 +188,7 @@ private func makeScheduleCampaign<each Extended: Codable & Sendable, each Input:
     callbacks: ScheduleCallbacks<repeat each Extended>,
     inputTypes: repeat (each Input).Type,
     corpusDir: URL,
-    persistence: CorpusPersistence,
+    mode: ResolvedFuzzMode,
     duration: Duration,
     verbose: Bool,
     coverageStrategy: CoverageStrategy,
@@ -203,24 +199,42 @@ private func makeScheduleCampaign<each Extended: Codable & Sendable, each Input:
     line: Int
 ) -> () async -> FuzzResult<repeat each Input> {
     {
-        let result = await runFuzz(
-            mutators: (repeat each mutators),
-            userSeeds: seeds,
-            corpusDir: corpusDir,
-            persistence: persistence,
-            parallelism: 1,
-            duration: duration,
-            verbose: verbose,
-            coverageStrategy: coverageStrategy,
-            scheduler: scheduler,
-            projectPath: projectPath,
-            sourceFileID: sourceFileID,
-            sourceFilePath: sourceFilePath,
-            line: line,
-            scheduleBytesExtractor: callbacks.extractBytes,
-            makeHandlers: callbacks.makePlugins,
-            test: callbacks.test
-        )
+        let result: FuzzResult<repeat each Extended>
+        switch mode {
+        case .fuzz(let persistence):
+            result = await runFuzz(
+                mutators: (repeat each mutators),
+                userSeeds: seeds,
+                corpusDir: corpusDir,
+                persistence: persistence,
+                parallelism: 1,
+                duration: duration,
+                verbose: verbose,
+                coverageStrategy: coverageStrategy,
+                scheduler: scheduler,
+                projectPath: projectPath,
+                sourceFileID: sourceFileID,
+                sourceFilePath: sourceFilePath,
+                line: line,
+                scheduleBytesExtractor: callbacks.extractBytes,
+                makeHandlers: callbacks.makePlugins,
+                test: callbacks.test
+            )
+        case .forcedReplay:
+            result = await runReplay(
+                mutators: (repeat each mutators),
+                corpusDir: corpusDir,
+                duration: duration,
+                verbose: verbose,
+                projectPath: projectPath,
+                sourceFileID: sourceFileID,
+                sourceFilePath: sourceFilePath,
+                line: line,
+                scheduleBytesExtractor: callbacks.extractBytes,
+                plugins: { [] },
+                test: callbacks.test
+            )
+        }
         return peelScheduleResult(result, inputTypes: repeat each inputTypes)
     }
 }

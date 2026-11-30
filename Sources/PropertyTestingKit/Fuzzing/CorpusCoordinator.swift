@@ -225,6 +225,7 @@ func runReplay<each Input: Codable & Sendable>(
     sourceFileID: String,
     sourceFilePath: String,
     line: Int,
+    scheduleBytesExtractor: @escaping @Sendable ((repeat each Input)) -> [UInt8]? = { _ in nil },
     plugins: @escaping @Sendable () -> [AnalysisPlugin<repeat each Input>],
     test: @escaping @Sendable ((repeat each Input)) async throws -> Void
 ) async -> FuzzResult<repeat each Input> {
@@ -255,6 +256,7 @@ func runReplay<each Input: Codable & Sendable>(
         verbose: verbose,
         config: config,
         coverageStrategy: .alwaysInteresting,
+        scheduleBytesExtractor: scheduleBytesExtractor,
         plugins: plugins,
         test: test
     )
