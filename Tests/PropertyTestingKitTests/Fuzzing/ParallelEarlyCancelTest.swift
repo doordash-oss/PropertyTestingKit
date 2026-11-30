@@ -14,7 +14,7 @@
 
 import Foundation
 import Testing
-import PropertyTestingKit
+@testable import PropertyTestingKit
 
 /// When several parallel engines run and one finds a counterexample (and halts
 /// via a stop-on-failure plugin), the whole `fuzz` call should return as soon as
@@ -110,4 +110,65 @@ struct ParallelEarlyCancelTest {
         )
         #expect(result.failures.isEmpty)
     }
+
+    @Test("a campaign stop preserves a sibling's recorded failure", .timeLimit(.minutes(1)))
+    func campaignStopPreservesSiblingFailure() async {
+        let stopSeed = 101
+        let failureSeed = 202
+        let failureRecorded = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let mutator = Mutator<Int>(
+            seeds: [],
+            mutate: { value, _ in value },
+            generate: { _ in 0 }
+        )
+        let test: @Sendable (Int) async throws -> Void = { input in
+            if input == failureSeed { throw Boom() }
+            if input == stopSeed {
+                var signal = failureRecorded.stream.makeAsyncIterator()
+                _ = await signal.next()
+            }
+        }
+
+        // Each engine gets one seed. The stop engine waits for the sibling to
+        // record its failure. The sibling holds its result until cancellation.
+        let result: FuzzResult<Int> = await runFuzz(
+            mutators: mutator,
+            userSeeds: [stopSeed, failureSeed],
+            corpusDir: FileManager.default.temporaryDirectory,
+            persistence: .ephemeral,
+            parallelism: 2,
+            duration: .seconds(30),
+            verbose: false,
+            coverageStrategy: .alwaysInteresting,
+            scheduler: MutationScheduler.weightedPool(),
+            projectPath: nil,
+            sourceFileID: #fileID,
+            sourceFilePath: #filePath,
+            line: #line,
+            scheduleBytesExtractor: noSchedule,
+            makeHandlers: {
+                [FuzzPlugin<Int>(id: "stop_with_sibling_failure", handleSync: { event in
+                    guard case let .iteration(context) = event, context.input == stopSeed else { return [] }
+                    return [.stop(.init(reason: .custom("stop seed"), scope: .campaign))]
+                }, handleAsync: { event in
+                    guard case let .failureFound(context) = event, context.input == failureSeed else { return [] }
+                    failureRecorded.continuation.yield(())
+                    failureRecorded.continuation.finish()
+                    try? await Task.sleep(for: .seconds(5))
+                    if Task.isCancelled { return [] }
+                    Issue.record("The sibling did not receive campaign cancellation.")
+                    return [.stop(.init(reason: .custom("failure seed"), scope: .engine))]
+                })]
+            },
+            test: test
+        )
+
+        #expect(result.failures.map { $0.input } == [failureSeed])
+        #expect(result.stats.failures == 1)
+        #expect(result.stats.seeds == 2)
+        #expect(result.campaignStopRequested)
+        #expect(result.stats.stopReason.rawValue == "stop seed")
+    }
+
+    private func noSchedule(_ input: Int) -> [UInt8]? { nil }
 }
