@@ -67,6 +67,21 @@ struct FeatureOwnershipLedgerTests {
         #expect(verdict.evict == [0])
     }
 
+    @Test("A repeated feature counts as one claim")
+    func repeatedFeaturesCountOnce() {
+        var ledger = FeatureOwnershipLedger()
+        let initial = ledger.judge(features: [1, 2, 1], size: 2)
+        #expect(initial.admit)
+
+        let partial = ledger.judge(features: [1, 1], size: 1)
+        #expect(partial.admit)
+        #expect(partial.evict.isEmpty)
+
+        let last = ledger.judge(features: [2, 2], size: 1)
+        #expect(last.admit)
+        #expect(last.evict == [0])
+    }
+
     @Test("Admitted entries take sequential IDs; evicted IDs are never reused")
     func sequentialIDsAcrossEviction() {
         var ledger = FeatureOwnershipLedger()
