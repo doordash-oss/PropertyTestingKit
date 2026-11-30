@@ -523,6 +523,7 @@ Schedule bytes are generated, saved, and replayed with the test inputs. The test
 closure receives its declared inputs. A scheduled run uses one engine, the selected
 mutation scheduler and coverage strategy, and an empty list of event plugins.
 The `ScheduleControl` module controls the order in which tasks run.
+See the [TLA+ models](Models/ScheduleControl/README.md) for session routing and drain progress.
 
 ### Building with Coverage
 
