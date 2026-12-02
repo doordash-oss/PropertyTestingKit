@@ -34,6 +34,40 @@ private func recorderBits(_ hook: EdgeHook) -> UnsafeMutableRawPointer {
 /// test. Its lifetime IS the observer's lifetime.
 private final class Canary: Sendable {}
 
+/// Supplies a private bitmap and drives the production dispatcher without task routing.
+final class IsolatedEdgeRecording: @unchecked Sendable {
+    let context = SanCovCounters.MeasurementContext.isolatedTestInstance()
+
+    deinit {
+        sancov_release_for_testing(context.rawContext)
+    }
+
+    func fire(_ edge: UInt32) {
+        var guardIndex = edge
+        sancov_dispatch_edge_for_testing(&guardIndex, context.rawContext)
+    }
+
+    func reset() { SanCovCounters.resetCoverage(context) }
+}
+
+private final class PausedObserver: Sendable {
+    let entered = DispatchSemaphore(value: 0)
+    let resume = DispatchSemaphore(value: 0)
+
+    func pause() {
+        entered.signal()
+        resume.wait()
+    }
+}
+
+private func runOnRecorderThread(in group: DispatchGroup, _ work: @escaping @Sendable () -> Void) {
+    group.enter()
+    Thread.detachNewThread {
+        defer { group.leave() }
+        work()
+    }
+}
+
 @Suite("Per-context edge recorders")
 struct ContextRecorderTests {
 
@@ -385,34 +419,132 @@ struct ContextRecorderTests {
     /// extra repeat lengthens pass 2's path into a spuriously unique one.
     @Test("Repeat hit counts don't lengthen the trie path (loop immunity)")
     func repeatHitCountsDoNotLengthenTriePath() {
-        let context = SanCovCounters.beginMeasurement()
-        defer { SanCovCounters.endMeasurement(context) }
+        let recording = IsolatedEdgeRecording()
+        let context = recording.context
         let coverageClient = CoverageCountersClient.liveValue
-        let corpus = Corpus<Int>()
 
         let evaluator: CoverageEvaluator = CoverageStrategy.pathTrie.makeEvaluator()
         evaluator.setup?(context)
 
-        // One parameterized local function keeps the passes' instrumented
-        // code identical (see the dispatch test above); only the repeat
-        // count differs, which is exactly what loop immunity must absorb.
-        func firePass(repeats: Int, input: Int) -> Bool {
-            SanCovCounters.resetCoverage(context)
-            var g50: UInt32 = 50
-            var g51: UInt32 = 51
-            sancov_dispatch_edge(&g50)
+        func firePass(repeats: Int) -> Bool {
+            recording.reset()
+            recording.fire(0)
             for _ in 0..<repeats {
-                sancov_dispatch_edge(&g51)
+                recording.fire(1)
             }
             return evaluator.evaluate(context, coverageClient) != nil
         }
 
-        let firstPassUnique = firePass(repeats: 2, input: 1)
-        let secondPassUnique = firePass(repeats: 3, input: 2)
+        let firstPassUnique = firePass(repeats: 2)
+        let secondPassUnique = firePass(repeats: 3)
 
         #expect(firstPassUnique, "First pass over the path is novel")
         #expect(!secondPassUnique,
                 "An extra repeat of an already-hit edge must not make the path unique")
+    }
+
+    @Test("Coverage reset waits for the previous first hit")
+    func resetWaitsForFirstHit() throws {
+        let recording = IsolatedEdgeRecording()
+        let trie = PathTrie()
+        let hooks = makeTrieHooks(trie)
+        let callback = PausedObserver()
+        let resetStarted = DispatchSemaphore(value: 0)
+        let resetFinished = DispatchSemaphore(value: 0)
+        let workers = DispatchGroup()
+        defer { callback.resume.signal() }
+        SanCovCounters.attachObserver(
+            EdgeObserver(onEdge: { edge, first in
+                callback.pause()
+                hooks.onEdge(edge, first)
+            }, onReset: hooks.onReset),
+            to: recording.context
+        )
+
+        runOnRecorderThread(in: workers) { recording.fire(0) }
+        try #require(callback.entered.wait(timeout: .now() + .seconds(5)) == .success)
+        runOnRecorderThread(in: workers) {
+            resetStarted.signal()
+            recording.reset()
+            resetFinished.signal()
+        }
+        try #require(resetStarted.wait(timeout: .now() + .seconds(5)) == .success)
+        #expect(resetFinished.wait(timeout: .now() + .milliseconds(100)) == .timedOut)
+        callback.resume.signal()
+        try #require(workers.wait(timeout: .now() + .seconds(5)) == .success)
+        #expect(trie.markTerminalIfUnique(collectingGrams: 1) == PathGrams.features(of: [], gramLength: 1))
+    }
+
+    @Test("Recording waits for both parts of coverage reset")
+    func firstHitWaitsForCursorReset() throws {
+        let recording = IsolatedEdgeRecording()
+        let trie = PathTrie()
+        let hooks = makeTrieHooks(trie)
+        let resetHook = PausedObserver()
+        let hitStarted = DispatchSemaphore(value: 0)
+        let hitFinished = DispatchSemaphore(value: 0)
+        let workers = DispatchGroup()
+        defer { resetHook.resume.signal() }
+        SanCovCounters.attachObserver(
+            EdgeObserver(onEdge: hooks.onEdge, onReset: {
+                resetHook.pause()
+                hooks.onReset()
+            }),
+            to: recording.context
+        )
+
+        recording.fire(0)
+        try #require(trie.markTerminalIfUnique())
+        runOnRecorderThread(in: workers) { recording.reset() }
+        try #require(resetHook.entered.wait(timeout: .now() + .seconds(5)) == .success)
+        runOnRecorderThread(in: workers) {
+            hitStarted.signal()
+            recording.fire(0)
+            hitFinished.signal()
+        }
+        try #require(hitStarted.wait(timeout: .now() + .seconds(5)) == .success)
+        #expect(hitFinished.wait(timeout: .now() + .milliseconds(100)) == .timedOut)
+        resetHook.resume.signal()
+        try #require(workers.wait(timeout: .now() + .seconds(5)) == .success)
+        #expect(!trie.markTerminalIfUnique(), "The same edge after reset should form a duplicate path")
+    }
+
+    @Test("Coverage judgment waits for a recorded edge to reach the trie")
+    func judgmentWaitsForFirstHit() throws {
+        let recording = IsolatedEdgeRecording()
+        let trie = PathTrie()
+        let hooks = makeTrieHooks(trie)
+        let callback = PausedObserver()
+        let judgeStarted = DispatchSemaphore(value: 0)
+        let judgeFinished = DispatchSemaphore(value: 0)
+        let workers = DispatchGroup()
+        defer { callback.resume.signal() }
+        let judgedPath = SyncBox<[UInt64]?>(nil)
+        let strategy = CoverageStrategy(makeEngine: {
+            CoverageEngine(onEdge: { edge, first in
+                callback.pause()
+                hooks.onEdge(edge, first)
+            }, onReset: hooks.onReset) { _ in
+                let path = trie.markTerminalIfUnique(collectingGrams: 1)
+                judgedPath.update { $0 = path }
+                return path != nil
+            }
+        })
+        strategy.makeEvaluator().setup?(recording.context)
+
+        runOnRecorderThread(in: workers) { recording.fire(0) }
+        try #require(callback.entered.wait(timeout: .now() + .seconds(5)) == .success)
+        runOnRecorderThread(in: workers) {
+            let evaluator = strategy.makeEvaluator()
+            judgeStarted.signal()
+            _ = evaluator.evaluate(recording.context, CoverageCountersClient.liveValue)
+            judgeFinished.signal()
+        }
+        try #require(judgeStarted.wait(timeout: .now() + .seconds(5)) == .success)
+        #expect(judgeFinished.wait(timeout: .now() + .milliseconds(100)) == .timedOut)
+        callback.resume.signal()
+        try #require(workers.wait(timeout: .now() + .seconds(5)) == .success)
+        #expect(judgedPath.value == PathGrams.features(of: [0], gramLength: 1))
     }
 
     @Test("pathTrie's setup attaches an edge observer carrying its trie")

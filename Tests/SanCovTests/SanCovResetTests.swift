@@ -290,43 +290,22 @@ struct CoverageResetTests {
     }
 
     @Test("Coverage signature changes correctly between iterations")
-    func testCoverageSignatureChanges() async {
-        let context = sancov_begin_measurement()
-        defer { sancov_end_measurement(context) }
+    func testCoverageSignatureChanges() throws {
+        try #require(sancov_get_counter_count() >= 3)
+        let context = sancov_create_isolated_context_for_testing()
+        defer { sancov_release_for_testing(context) }
+        let paths: [[UInt32]] = [[0, 1], [1, 2]]
 
-        var signatures: [Set<UInt32>] = []
-
-        // Run 6 iterations, alternating between pathA and pathB
-        for iteration in 0..<6 {
-            sancov_reset_coverage(context)
-
-            if iteration % 2 == 0 {
-                for i in 0..<50 { _ = pathA(i) }
-            } else {
-                for i in 0..<50 { _ = pathB(i) }
+        for _ in 0..<3 {
+            for path in paths {
+                sancov_reset_coverage(context)
+                for edge in path {
+                    var guardIndex = edge
+                    sancov_dispatch_edge_for_testing(&guardIndex, context)
+                }
+                #expect(getResetTestCoveredIndices(context: context) == Set(path))
             }
-
-            signatures.append(getResetTestCoveredIndices(context: context))
         }
-
-        // Iterations 0, 2, 4 (pathA) should be similar
-        // Iterations 1, 3, 5 (pathB) should be similar
-        // pathA and pathB iterations should differ
-
-        let pathASignatures = [signatures[0], signatures[2], signatures[4]]
-        let pathBSignatures = [signatures[1], signatures[3], signatures[5]]
-
-        // Within pathA iterations, coverage should be identical
-        #expect(pathASignatures[0] == pathASignatures[1], "pathA iterations should have same coverage")
-        #expect(pathASignatures[1] == pathASignatures[2], "pathA iterations should have same coverage")
-
-        // Within pathB iterations, coverage should be identical
-        #expect(pathBSignatures[0] == pathBSignatures[1], "pathB iterations should have same coverage")
-        #expect(pathBSignatures[1] == pathBSignatures[2], "pathB iterations should have same coverage")
-
-        // pathA and pathB should differ
-        #expect(pathASignatures[0] != pathBSignatures[0],
-                "pathA and pathB should have different coverage signatures")
     }
 
     @Test("Reset with nil context doesn't crash")

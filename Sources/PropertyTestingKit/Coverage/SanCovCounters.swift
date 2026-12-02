@@ -198,6 +198,11 @@ extension SanCovCounters {
             }
             return MeasurementContext(dummyPtr)
         }
+
+        /// A test context that receives coverage only when explicitly targeted.
+        static func isolatedTestInstance() -> MeasurementContext {
+            MeasurementContext(sancov_create_isolated_context_for_testing())
+        }
     }
 
     /// Begin a measurement context for synchronous coverage isolation.
@@ -290,6 +295,17 @@ extension SanCovCounters {
     /// - Returns: The PC value, or 0 if unavailable.
     static func getPC(for edgeIndex: Int) -> UInt {
         UInt(sancov_get_pc(edgeIndex))
+    }
+
+    /// Select edges attributed to functions declared in a Swift module.
+    static func edges(_ indices: [UInt32], inSwiftModule module: String) -> [UInt32] {
+        let prefix = "$s\(module.utf8.count)\(module)"
+        return indices.filter { edge in
+            var location = SanCovSourceLocation_C()
+            guard sancov_get_source_location(Int(edge), &location),
+                  let function = location.function_name else { return false }
+            return String(cString: function).hasPrefix(prefix)
+        }
     }
 
     /// Get source location info with caching (no DWARF).

@@ -524,6 +524,7 @@ closure receives its declared inputs. A scheduled run uses one engine, the selec
 mutation scheduler and coverage strategy, and an empty list of event plugins.
 The `ScheduleControl` module controls the order in which tasks run.
 See the [TLA+ models](Models/ScheduleControl/README.md) for session routing and drain progress.
+The [PathTrie model](Models/PathTrie/README.md) covers first-hit recording, reset, and replay.
 
 ### Building with Coverage
 

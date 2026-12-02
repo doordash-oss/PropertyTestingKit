@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import SanCovHooks
 import Testing
 @testable import PropertyTestingKit
 
@@ -30,13 +31,11 @@ struct SanCovCoverageTests {
         let context = SanCovCounters.beginMeasurement()
         defer { SanCovCounters.endMeasurement(context) }
 
-        // Do some work
-        var sum = 0
-        for i in 0..<100 { sum += i }
-        _ = sum
+        var edge: UInt32 = 0
+        sancov_dispatch_edge(&edge)
 
         // Get coverage from this context
         let coverage = try SanCovCounters.snapshotCoveredArrays(with: context)
-        #expect(coverage.count > 0, "Should get coverage from context")
+        #expect(coverage.indices.contains(edge), "The context should record the dispatched edge")
     }
 }
