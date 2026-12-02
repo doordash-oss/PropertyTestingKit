@@ -37,9 +37,7 @@ struct LightweightIssueDetectionTests {
     func hasIssuesReturnsTrueWhenExpectationFails() async throws {
         let result = try await hasIssues {
             // This will record an issue but not throw
-            withKnownIssue {
-                #expect(1 == 2)
-            }
+            #expect(1 == 2)
         }
         #expect(result == true)
     }
@@ -48,9 +46,7 @@ struct LightweightIssueDetectionTests {
     func hasIssuesDoesNotThrowOnIssue() async throws {
         // Should not throw even though there's a known issue
         let result = try await hasIssues {
-            withKnownIssue {
-                #expect(false)
-            }
+            #expect(false)
         }
         #expect(result == true)
     }
@@ -85,9 +81,7 @@ struct LightweightIssueDetectionTests {
     func captureIssueThrowsOnExpectationFailure() async throws {
         do {
             try await captureIssue {
-                withKnownIssue {
-                    #expect(1 == 2)
-                }
+                #expect(1 == 2)
             }
             Issue.record("Expected IssueRecordedError to be thrown")
         } catch is IssueRecordedError {
@@ -120,9 +114,7 @@ struct LightweightIssueDetectionTests {
         do {
             try await captureIssue {
                 // Record an issue first
-                withKnownIssue {
-                    #expect(false)
-                }
+                #expect(false)
                 // Then throw an error
                 throw TestError()
             }
@@ -135,4 +127,36 @@ struct LightweightIssueDetectionTests {
             Issue.record("Unexpected error type: \(error)")
         }
     }
+
+    @Test func capturesIssuesFromChildTasks() async throws {
+        let result = try await hasIssues {
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask {
+                    Issue.record("Issue from a child task")
+                }
+            }
+        }
+
+        #expect(result)
+    }
+
+    @Test func keepsConcurrentCapturesSeparate() async throws {
+        async let failing = hasIssues { Issue.record("Captured issue") }
+        async let passing = hasIssues {}
+
+        let results = try await (failing, passing)
+        #expect(results == (true, false))
+    }
+
+
+    @Test func leavesKnownIssuesHandledByTheTest() async throws {
+        let result = try await hasIssues {
+            withKnownIssue {
+                Issue.record("Known issue in the test")
+            }
+        }
+
+        #expect(!result)
+    }
+
 }

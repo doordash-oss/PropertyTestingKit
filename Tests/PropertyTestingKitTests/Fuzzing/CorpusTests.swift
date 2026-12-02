@@ -40,4 +40,13 @@ struct CorpusTests {
 
         #expect(corpus.count == 2)
     }
+
+    @Test("Corpus snapshot preserves the on-disk format", arguments: ["[]", #"[["first",42],["second",7]]"#])
+    func snapshotPreservesJSONFormat(_ json: String) throws {
+        let data = Data(json.utf8)
+        let snapshot = try JSONDecoder.corpusDecoder().decode(CorpusSnapshot<String, Int>.self, from: data)
+        let encoded = try JSONEncoder.corpusEncoder().encode(snapshot)
+
+        #expect(encoded == data)
+    }
 }

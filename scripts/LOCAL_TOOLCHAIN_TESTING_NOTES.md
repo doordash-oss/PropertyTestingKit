@@ -2,10 +2,12 @@
 
 This guide explains how to build and use a local Swift toolchain that includes your modified swift-testing fork with `@_spi(ForToolsIntegrationOnly)` APIs exposed.
 
+For regular development, follow the Swift version and build instructions in the [README](../README.md). Use this guide when you need to test changes to Swift or Swift Testing.
+
 ## Prerequisites
 
 - Swift compiler fork checked out somewhere on disk (this guide uses `~/Documents/OpenSourceDev/swift` — adjust the `BUILD_ROOT` env var below if your layout differs).
-- Your swift-testing fork checked out as a **sibling** of the swift checkout (e.g. `~/Documents/OpenSourceDev/swift-testing`). Stock `release/6.3` is missing `Issue.onRecordCallback` (used by `Sources/PropertyTestingKit/Fuzzing/IssueDetection.swift`), so PropertyTestingKit will fail to compile against it.
+- A Swift Testing checkout next to the Swift checkout (for example, `~/Documents/OpenSourceDev/swift-testing`). Select the branch you want to test.
 - Xcode-beta installed at `/Applications/Xcode-beta.app`.
 - Homebrew tools: `cmake`, `ninja` (`brew install ninja`).
 
@@ -255,7 +257,7 @@ This warning means the compiler is finding Xcode's Testing instead of ours. Ensu
 
 ### "type 'Issue' has no member 'onRecordCallback'"
 
-PropertyTestingKit uses `@_spi(ForToolsIntegrationOnly)` APIs that only exist in your modified swift-testing fork — not in stock `release/6.3`. Make sure your fork is checked out at `~/Documents/OpenSourceDev/swift-testing` (sibling of the swift checkout) before running Step 1. If you've already built against stock, re-run Step 1 after swapping the sibling — Step 1 will rebuild only swift-testing.
+To test changes in the Swift Testing fork, check out that branch next to the Swift checkout. Run Step 1 again after you change branches to rebuild Swift Testing.
 
 ### "cannot find 'Configuration' in scope"
 

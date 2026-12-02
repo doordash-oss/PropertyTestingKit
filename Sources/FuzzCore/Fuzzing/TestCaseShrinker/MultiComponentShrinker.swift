@@ -52,7 +52,7 @@ public struct MultiComponentShrinker: Sendable {
         // Create a type-erased test function that builds tuples from the values array
         let typeErasedTest: ([Any]) async -> ShrinkResult = { testValues in
             let testTuple: (repeat each T) = buildTupleFromArray(testValues, as: (repeat each T).self)
-            return await test(testTuple)
+            return await test((repeat each testTuple))
         }
 
         // Shrink each component sequentially
@@ -98,23 +98,17 @@ public struct MultiComponentShrinker: Sendable {
         input: (repeat each T),
         test: @escaping ((repeat each T)) async throws -> Void
     ) async -> (minimized: (repeat each T), stats: ShrinkStats) {
-        await shrink(input: input) { candidate in
-            await tupleTestToShrinkResult(candidate: candidate, test: test)
+        await shrink(input: (repeat each input)) { candidate in
+            await tupleTestToShrinkResult(candidate: (repeat each candidate), test: test)
         }
     }
 
-    /// Helper to build a tuple from an array of values.
-    /// Uses an immediately-invoked closure to maintain an index during pack expansion.
     private func buildTupleFromArray<each U: Sendable>(
         _ values: [Any],
         as type: (repeat each U).Type
     ) -> (repeat each U) {
-        var extractIdx = 0
-        return (repeat {
-            let val = values[extractIdx]
-            extractIdx += 1
-            return val as! (each U)
-        }())
+        var iterator = values.makeIterator()
+        return (repeat nextTupleElement((each U).self, from: &iterator))
     }
 
     /// Shrink a component using runtime type checking for Shrinkable conformance.
@@ -160,7 +154,7 @@ func tupleTestToShrinkResult<each T: Sendable>(
 ) async -> ShrinkResult {
     do {
         let issueRecorded = try await hasIssues {
-            try await test(candidate)
+            try await test((repeat each candidate))
         }
         return issueRecorded ? .fail : .pass
     } catch {

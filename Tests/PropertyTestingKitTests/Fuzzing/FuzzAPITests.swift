@@ -132,6 +132,58 @@ struct FuzzAPITests {
         #expect(result.stats.totalInputs > 0)
     }
 
+    @Test func pluginQueuesAnInputWithMixedTypes() async throws {
+        let result = try await fuzz(
+            seeds: [(42, "seed")],
+            duration: .seconds(1),
+            persistence: .ephemeral,
+            coverageStrategy: .alwaysInteresting,
+            parallelism: 1,
+            plugins: {
+                [FuzzPlugin<Int, String>(id: "queue-mixed-input", handleSync: { event in
+                    guard case let .iteration(context) = event else { return [] }
+                    switch context.input {
+                    case (42, "seed"):
+                        return [.queueInputs(.init(inputs: [(73, "queued")]))]
+                    case (73, "queued"):
+                        return [.stop(.init(reason: .custom("queued input ran")))]
+                    default:
+                        return []
+                    }
+                })]
+            }
+        ) { (number: Int, text: String) in
+            if number == 73 {
+                #expect(text == "queued")
+            }
+        }
+
+        #expect(result.corpus.entries.contains { $0.input == (73, "queued") })
+    }
+
+    @Test func regressReplaysAnInputWithMixedTypes() async throws {
+        let saved = Data(#"[[42,"saved"]]"#.utf8)
+        let seen = SyncBox<[(Int, String)]>([])
+
+        let result = try await withDependencies {
+            $0.corpusPersistence = CorpusPersistenceClient(
+                save: { _, _ in Issue.record("Replay must not write the corpus") },
+                load: { _ in saved },
+                exists: { _ in true },
+                delete: { _ in Issue.record("Replay must not delete the corpus") }
+            )
+        } operation: {
+            try await regress { (number: Int, text: String) in
+                seen.update { $0.append((number, text)) }
+            }
+        }
+
+        #expect(result.wasRegression)
+        #expect(seen.value.count == 1)
+        #expect(seen.value.first?.0 == 42)
+        #expect(seen.value.first?.1 == "saved")
+    }
+
     /// Every strategy decision is judgement over a coverage snapshot, so an
     /// uninstrumented binary can only ever build empty corpora. That must
     /// fail loudly at campaign start, not silently fuzz to no effect.
@@ -282,7 +334,7 @@ struct FuzzAPITests {
                 maxIterations: 50,
                 seeds: ["a", "ab", "abc"],
                 coverageStrategy: .alwaysInteresting
-            ) { input in
+            ) { (input: String) in
                 _ = input.count
             }
         }

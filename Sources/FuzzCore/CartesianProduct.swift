@@ -14,6 +14,12 @@
 
 import Foundation
 
+/// A Cartesian product of one array contains its elements in order.
+@inlinable
+public func cartesianProduct<T>(_ input: [T]) -> [T] {
+    input
+}
+
 @inlinable
 public func cartesianProduct<each T>(_ input: repeat [each T]) -> [(repeat each T)] {
     cartesianProduct((repeat each input))
@@ -56,4 +62,12 @@ public func cartesianProduct<each T>(_ input: (repeat [each T])) -> [(repeat eac
         }
         return (repeat getElement(each input))
     }
+}
+
+/// Access an element of a typed tuple after storing its values in an array.
+package func nextTupleElement<T>(_ type: T.Type, from values: inout some IteratorProtocol<Any>) -> T {
+    guard let value = values.next() as? T else {
+        preconditionFailure("Tuple element does not match its declared type")
+    }
+    return value
 }

@@ -114,7 +114,8 @@ extension FuzzPlugin {
                 switch event {
                 case let .iteration(context):
                     if context.executionContext[CoverageProbeKey.self]?.coverage != nil {
-                        return [.selectForMutation(.init(input: context.input, scheduleBytes: context.scheduleBytes))]
+                        let input = context.input
+                        return [.selectForMutation(.init(input: (repeat each input), scheduleBytes: context.scheduleBytes))]
                     }
                     return []
                 }
@@ -142,10 +143,11 @@ extension FuzzPlugin {
                 switch event {
                 case let .failureFound(context):
                     let shrinker = MultiComponentShrinker(config: config)
-                    let (minimized, stats) = await shrinker.shrink(input: context.input, test: context.test)
+                    let input = context.input
+                    let (minimized, stats) = await shrinker.shrink(input: (repeat each input), test: context.test)
 
                     // Format minimized input for display
-                    let minimizedDescription = formatMinimizedInput(minimized)
+                    let minimizedDescription = formatMinimizedInput((repeat each minimized))
 
                     // Build shrink result message
                     var message = "[Shrink] Minimized failing input"
@@ -166,9 +168,9 @@ extension FuzzPlugin {
 
                     // Return actions: select for mutation, add to corpus, and record issue
                     return [
-                        .selectForMutation(.init(input: minimized, scheduleBytes: context.scheduleBytes)),
+                        .selectForMutation(.init(input: (repeat each minimized), scheduleBytes: context.scheduleBytes)),
                         .submitToCorpus(.init(
-                            input: minimized,
+                            input: (repeat each minimized),
                             scheduleBytes: context.scheduleBytes,
                             sparseCoverage: context.executionContext[CoverageProbeKey.self]?.coverage ?? SparseCoverage(),
                             entryType: .failure

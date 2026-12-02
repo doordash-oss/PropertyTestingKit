@@ -21,6 +21,11 @@
 import Dependencies
 import FuzzCore
 
+enum PoolDecision: Equatable {
+    case generate
+    case mutate(id: Int)
+}
+
 /// Per-engine weighted mutation pool. Generic over the input pack because it
 /// OWNS the typed inputs it schedules: `pool[id]` holds the input retained under
 /// entry `id` (IDs are sequential and never reused; `weights`/`pool` grow in
@@ -80,13 +85,15 @@ final class WeightedPoolCore<each Input: Codable & Sendable> {
         rng: FastRNG
     ) {
         self.mutators = (repeat each mutators)
-        var n = 0
-        (repeat { _ = each mutators; n += 1 }())
-        self.packArity = n
+        var count = 0
+        for _ in repeat each mutators { count += 1 }
+        self.packArity = count
         self.judge = admission.makeJudge()
         self.policies = policies
         self.generationRatio = min(1.0, max(0.0, generationRatio))
-        self.capacity = capacity.map { max(1, $0) }
+        // Swift 6.3 creates an invalid tuple cleanup when a typed-throws call
+        // can exit after the mutators have been initialized.
+        self.capacity = if let capacity { max(1, capacity) } else { nil }
         self.rng = rng
     }
 
@@ -98,18 +105,15 @@ final class WeightedPoolCore<each Input: Codable & Sendable> {
         switch decide() {
         case .generate:
             lastProduced = .generated
-            return ScheduledInput(
-                input: generateInput(rng: &rng, mutators: repeat each mutators),
-                poolParentID: nil
-            )
+            let input = generateInput(rng: &rng, mutators: repeat each mutators)
+            return ScheduledInput(input: (repeat each input), poolParentID: nil)
         case .mutate(let id):
             lastProduced = .pool(parent: id)
-            return ScheduledInput(
-                input: mutateOneRandomPosition(
-                    pool[id], inputSize: packArity, rng: &rng, mutators: repeat each mutators
-                ),
-                poolParentID: id
+            let parent = pool[id]
+            let input = mutateOneRandomPosition(
+                (repeat each parent), inputSize: packArity, rng: &rng, mutators: repeat each mutators
             )
+            return ScheduledInput(input: (repeat each input), poolParentID: id)
         }
     }
 
@@ -138,7 +142,7 @@ final class WeightedPoolCore<each Input: Codable & Sendable> {
         let size = coverage != nil ? measuredSize(of: repeat each input) : nil
         // Returns the new entry id on admission; the engine wants the signature
         // to persist, which is exactly the coverage that was admitted.
-        return admit(input, coverage: coverage, features: features, inputSize: size,
+        return admit((repeat each input), coverage: coverage, features: features, inputSize: size,
                      poolSource: poolSource) != nil ? coverage : nil
     }
 
@@ -194,7 +198,7 @@ final class WeightedPoolCore<each Input: Codable & Sendable> {
 
         let id = weights.count
         weights.append(1.0)
-        pool.append(input)
+        pool.append((repeat each input))
         sizes.append(inputSize)
         livePos[id] = live.count
         live.append(id)
@@ -227,13 +231,6 @@ final class WeightedPoolCore<each Input: Codable & Sendable> {
     }
 
     // MARK: - Decision (policy)
-
-    /// One step of the generation-ratio draw model. Internal so white-box tests
-    /// can pin the decision directly; `next()` wraps it with production.
-    enum PoolDecision: Equatable {
-        case generate
-        case mutate(id: Int)
-    }
 
     /// Decide the next step: with probability `generationRatio` (or whenever the
     /// pool is empty) generate fresh, otherwise weighted-draw one entry to
@@ -325,7 +322,7 @@ struct WeightedPoolFactory: SchedulerFactory {
         return FuzzCore.AnyScheduler<repeat each Input>(
             requiredProbes: [CoverageProbeKey.self],
             next: { core.next() },
-            observe: { input, context, source in core.observe(input, context, source: source) }
+            observe: { input, context, source in core.observe((repeat each input), context, source: source) }
         )
     }
 }

@@ -4,7 +4,7 @@
 //
 //  Performance benchmarks for coverage-related operations and fuzz API.
 //
-//  Build with local toolchain: TOOLCHAINS=org.swift.local swift build -c release --product CoverageBenchmarks
+//  Build: swift build -c release --product CoverageBenchmarks
 //  Run: swift package benchmark
 //
 

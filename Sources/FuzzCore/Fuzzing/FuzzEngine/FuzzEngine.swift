@@ -142,7 +142,7 @@ public final class FuzzEngine<each Input: Codable & Sendable>: @unchecked Sendab
         seeds: [InputTuple] = [],
         processSyncPlugins: @escaping SyncPluginProcessorFn,
         processAsyncPlugins: @escaping AsyncPluginProcessorFn,
-        test: @escaping @Sendable (InputTuple) async throws -> Void
+        test: @escaping @Sendable (repeat each Input) async throws -> Void
     ) async -> FuzzResult<repeat each Input> {
         let startTime = dateClient.now()
 
@@ -174,9 +174,12 @@ public final class FuzzEngine<each Input: Codable & Sendable>: @unchecked Sendab
 
         let corpus: Corpus<repeat each Input> = corpusRegistry.getCorpus()
 
+        let tupleTest: @Sendable (InputTuple) async throws -> Void = { input in
+            try await test(repeat each input)
+        }
         let stateMachine = FuzzStateMachine<repeat each Input>(
             seeds: seeds,
-            mutators: mutators,
+            mutators: (repeat each mutators),
             inputSize: inputSize,
             corpus: corpus,
             instrumentationProviders: makeInstrumentationProviders(),
@@ -185,7 +188,7 @@ public final class FuzzEngine<each Input: Codable & Sendable>: @unchecked Sendab
             processAsyncPlugins: processAsyncPlugins,
             config: config,
             startTime: startTime,
-            test: test,
+            test: tupleTest,
             scheduleBytesExtractor: scheduleBytesExtractor
         )
 

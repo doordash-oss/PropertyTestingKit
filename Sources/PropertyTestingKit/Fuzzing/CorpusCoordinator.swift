@@ -37,21 +37,22 @@ func mutatorSeeds<each Input: Codable & Sendable>(
     _ mutators: (repeat Mutator<each Input>)
 ) -> [(repeat each Input)] {
     var inputSize = 0
-    (repeat { _ = each mutators; inputSize += 1 }())
-
-    let positionsExpanded: [(repeat [each Input])] = (0..<inputSize).map { expandIndex in
-        var currentIndex = 0
-        return (repeat {
-            defer { currentIndex += 1 }
-            let seeds = (each mutators).seeds
-            if currentIndex == expandIndex {
-                return seeds
-            } else {
-                return [seeds[0]]
-            }
-        }())
+    for _ in repeat each mutators {
+        inputSize += 1
     }
-    return positionsExpanded.flatMap(cartesianProduct)
+
+    var seeds: [(repeat each Input)] = []
+    for position in 0..<inputSize {
+        var currentIndex = 0
+        let choices = (repeat seedChoices((each mutators).seeds, at: position, index: &currentIndex))
+        seeds.append(contentsOf: cartesianProduct(repeat each choices))
+    }
+    return seeds
+}
+
+private func seedChoices<Value>(_ seeds: [Value], at position: Int, index: inout Int) -> [Value] {
+    defer { index += 1 }
+    return index == position ? seeds : Array(seeds.prefix(1))
 }
 
 // MARK: - Campaign entry points
@@ -119,7 +120,7 @@ func runFuzz<each Input: Codable & Sendable>(
             let snapshot: CorpusSnapshot<repeat each Input> = loadSnapshot(from: corpusDir, verbose: verbose) {
             return await replayRegression(
                 snapshot: snapshot,
-                mutators: mutators,
+                mutators: (repeat each mutators),
                 verbose: verbose,
                 config: makeConfig(),
                 coverageStrategy: .alwaysInteresting,
@@ -129,7 +130,7 @@ func runFuzz<each Input: Codable & Sendable>(
             )
         }
         return await fuzzCampaign(
-            mutators: mutators,
+            mutators: (repeat each mutators),
             seeds: userSeeds,
             corpusDir: corpusDir,
             parallelism: parallelism,
@@ -151,7 +152,7 @@ func runFuzz<each Input: Codable & Sendable>(
             try? corpusPersistence.delete(corpusDir)
         }
         return await fuzzCampaign(
-            mutators: mutators,
+            mutators: (repeat each mutators),
             seeds: userSeeds,
             corpusDir: corpusDir,
             parallelism: parallelism,
@@ -172,10 +173,10 @@ func runFuzz<each Input: Codable & Sendable>(
             if verbose {
                 print("[Fuzz] persistence: extend - loaded \(snapshot.count) corpus entries as seeds")
             }
-            seeds.append(contentsOf: snapshot.entries.map(\.input))
+            seeds.append(contentsOf: snapshot.entries.map { $0.input })
         }
         return await fuzzCampaign(
-            mutators: mutators,
+            mutators: (repeat each mutators),
             seeds: seeds,
             corpusDir: corpusDir,
             parallelism: parallelism,
@@ -192,7 +193,7 @@ func runFuzz<each Input: Codable & Sendable>(
     case .ephemeral:
         // No persistence: ignore any existing corpus and never save. Nothing touches disk.
         return await fuzzCampaign(
-            mutators: mutators,
+            mutators: (repeat each mutators),
             seeds: userSeeds,
             corpusDir: corpusDir,
             parallelism: parallelism,
@@ -250,7 +251,7 @@ func runReplay<each Input: Codable & Sendable>(
 
     return await replayRegression(
         snapshot: snapshot,
-        mutators: mutators,
+        mutators: (repeat each mutators),
         verbose: verbose,
         config: config,
         coverageStrategy: .alwaysInteresting,
@@ -284,8 +285,8 @@ private func replayRegression<each Input: Codable & Sendable>(
     // no parallel fan-out. Analysis plugins can't write, so running them on the sync path is
     // safe; stopWhenQueueEmpty (appended) halts the run once the seeded inputs are exhausted.
     let raw = await runEngines(
-        mutators: mutators,
-        seeds: snapshot.entries.map(\.input),
+        mutators: (repeat each mutators),
+        seeds: snapshot.entries.map { $0.input },
         perEngineSeeds: [],
         parallelism: 1,
         verbose: verbose,
@@ -332,14 +333,14 @@ private func fuzzCampaign<each Input: Codable & Sendable>(
 
     // The engine no longer injects seeds itself: the mutators' seed values are part of
     // the fuzz seed list, assembled here alongside the caller's seeds.
-    let baseSeeds = mutatorSeeds(mutators)
+    let baseSeeds = mutatorSeeds((repeat each mutators))
 
     // A single engine is just the N-engine path with N == 1: the seed split collapses to
     // one bucket and the merge short-circuits, so there's no separate single-engine branch.
     // Fuzzing shares one processor across sync and async events so stateful handlers see the
     // whole run.
     let result = await runEngines(
-        mutators: mutators,
+        mutators: (repeat each mutators),
         seeds: seeds,
         perEngineSeeds: baseSeeds,
         parallelism: max(1, parallelism),
@@ -437,7 +438,9 @@ private func runEngines<each Input: Codable & Sendable>(
                     seeds: engineSeeds,
                     processSyncPlugins: { processor.processSync(event: $0, execute: $1) },
                     processAsyncPlugins: { await processor.processAsync(event: $0, execute: $1) },
-                    test: test
+                    test: { (input: repeat each Input) in
+                        try await test((repeat each input))
+                    }
                 )
             }
         }
@@ -555,7 +558,10 @@ private func mergeCorpusSnapshots<each Input: Codable & Sendable>(
     // Add all entries - addIfInteresting handles deduplication by coverage
     for snapshot in snapshots {
         for entry in snapshot.entries {
-            _ = mergedCorpus.addIfInteresting(input: entry.input, sparse: entry.sparseCoverage, signatureHashes: &signatureHashes)
+            let input = entry.input
+            _ = mergedCorpus.addIfInteresting(
+                input: (repeat each input), sparse: entry.sparseCoverage, signatureHashes: &signatureHashes
+            )
         }
     }
 

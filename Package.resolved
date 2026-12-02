@@ -1,6 +1,15 @@
 {
-  "originHash" : "f5c9c932a2ebf00533e68657abdfb7e7c33fb9effb32a241107c5a410c722c0c",
+  "originHash" : "7080b916c036a69c8342e767217826cc150fe154e98d820369a1652ae5995654",
   "pins" : [
+    {
+      "identity" : "benchmark",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/ordo-one/benchmark.git",
+      "state" : {
+        "revision" : "362fbd37dd13c4f1b1186c38302a72cd5648abdd",
+        "version" : "1.39.1"
+      }
+    },
     {
       "identity" : "combine-schedulers",
       "kind" : "remoteSourceControl",
@@ -29,12 +38,12 @@
       }
     },
     {
-      "identity" : "package-benchmark",
+      "identity" : "malloc-interposer",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/alex-reilly-dd/package-benchmark.git",
+      "location" : "https://github.com/ordo-one/malloc-interposer.git",
       "state" : {
-        "branch" : "runtime_forwarding",
-        "revision" : "5f7d00d7384fe6828aaa0ce25804f96f08cd697f"
+        "revision" : "977dc0639b742ecd05ac03fecc53664095821a5d",
+        "version" : "1.6.1"
       }
     },
     {
@@ -42,8 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-argument-parser.git",
       "state" : {
-        "revision" : "5e0406d68a4937f21ae5f670b8f89dad1d156a1c",
-        "version" : "1.8.0"
+        "revision" : "6a52f3251125d74daf04fcbd5e6f08a75d074382",
+        "version" : "1.8.2"
       }
     },
     {
@@ -114,8 +123,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-system.git",
       "state" : {
-        "revision" : "7c6ad0fc39d0763e0b699210e4124afd5041c5df",
-        "version" : "1.6.4"
+        "revision" : "640e5755b5826f4437eaeedd366fd776737db62c",
+        "version" : "1.9.0"
       }
     },
     {

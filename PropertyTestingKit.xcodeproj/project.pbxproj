@@ -33,7 +33,6 @@
 		0BBBCECACEFDD2F0255FDB97 /* ParallelEarlyCancelTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63C99FD379289FA24BBE7A5B /* ParallelEarlyCancelTest.swift */; };
 		0F0864904370837E3166E2A7 /* UnicodeMutator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9A2C049941E715713FD44DD /* UnicodeMutator.swift */; };
 		0F22629EF545632A4492EF91 /* ScheduleByteMutator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B2B7BE0BAA86B5197752AE1 /* ScheduleByteMutator.swift */; };
-		0FA0E77547B0AA657B212FA4 /* FuzzCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 69A1455BBDC81EED5F1D2C67 /* FuzzCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		0FE8890D1104E4FD6DA64832 /* CustomCoverageStrategyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CFC8EFE2F9AF6F2346D1B2D /* CustomCoverageStrategyTests.swift */; };
 		0FEAE106956A7A36CCBAEB9D /* CLLVMSymbolizer.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0422275E5E714FD8D82DECBD /* CLLVMSymbolizer.xcframework */; };
 		11617A85CF8E8F4FE986E9EF /* ArrayDuplicationMutator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83DBAA9011444A01A6BC8F7E /* ArrayDuplicationMutator.swift */; };
@@ -58,7 +57,6 @@
 		1D87FB9564146A8E2D57EB61 /* Int+MutatorProviding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 951E33D0078C4A59FF897AD4 /* Int+MutatorProviding.swift */; };
 		1DCA977CDD3021E0E016C3FC /* Dependencies in Frameworks */ = {isa = PBXBuildFile; productRef = B99C4D96737480ABC5B2E668 /* Dependencies */; };
 		1FC08EF5231A3765481B884F /* CorpusCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09B488F4DEDD008E96E7F6C3 /* CorpusCoordinator.swift */; };
-		20F73DB698F40134660DEB4E /* PropertyTestingKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 2595E9AD80DBFC77F241A7E7 /* PropertyTestingKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		21C930230313DB0CC2C877D3 /* ScheduleFlatten.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C679683B4D3CDAE4E9BD50C /* ScheduleFlatten.swift */; };
 		23C5E99D876483DBA776C9D9 /* CLLVMSymbolizer.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0422275E5E714FD8D82DECBD /* CLLVMSymbolizer.xcframework */; };
 		244F543DDFAA24140A76485F /* FuzzEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BC4138150CDC1ABC2DE7C65 /* FuzzEngineTests.swift */; };
@@ -72,7 +70,6 @@
 		2CA446146BF11AFA8C0DDD7A /* MutationLineageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4B52072822CAE79551FCAB6 /* MutationLineageTests.swift */; };
 		2D75AE633E0540CD4E43BF48 /* EdgeHooks.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CD0587CE21A2AB1B87113BEE /* EdgeHooks.framework */; };
 		2DC1B96A3FA7B3578DB69E7F /* PropertyTestingKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2595E9AD80DBFC77F241A7E7 /* PropertyTestingKit.framework */; };
-		2E5086739C829483E36FA60A /* GenericTimerPoller.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5AAFECCE3AA98E503089E0B7 /* GenericTimerPoller.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		2E6CDCBF7B91A07E9402C82F /* ConcurrentFuzzLoadTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00EBA13944AF0B757005638A /* ConcurrentFuzzLoadTest.swift */; };
 		2EBB4D56B23FD86A738D3214 /* GenericTimerPollerPropertyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 116EA3D65CF2576CA4164C85 /* GenericTimerPollerPropertyTests.swift */; };
 		2FDA41240A10E1E9C94D007A /* CoverageStrategy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 672D5DCDC1A16C1291F8044B /* CoverageStrategy.swift */; };
@@ -87,7 +84,6 @@
 		3BD3F103CBAC2DB810328150 /* Shrinkable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 447218A4047DEE5BBB9EFF09 /* Shrinkable.swift */; };
 		3CD3F99321403136AB93C484 /* SchedulerSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B96335D04A27579950460A29 /* SchedulerSupport.swift */; };
 		3DE4055B12544F96FB88B490 /* FuzzEngine+Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF7DD32AFECCA9E69821998D /* FuzzEngine+Config.swift */; };
-		408691F1E373D68F229EA2D0 /* FuzzCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 69A1455BBDC81EED5F1D2C67 /* FuzzCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		413720205EA64C2558BD9F04 /* FuzzAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = A18400D950AE2D1D13443E9A /* FuzzAPI.swift */; };
 		41ACAFC0BD7C2CB8EFFC25B3 /* SanCovHooks.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 662FDA7546F253A8CAE418AB /* SanCovHooks.framework */; };
 		4457DF779519E4489834FCE4 /* ScratchPad.swift in Sources */ = {isa = PBXBuildFile; fileRef = 080B558DCF0B7BC8051813FB /* ScratchPad.swift */; };
@@ -95,6 +91,7 @@
 		4663EC7618D3511158524207 /* RaceConditionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 797B369A783CF8DA4F7C9190 /* RaceConditionTests.swift */; };
 		4B20768005EE54597E64312B /* CoverageDeterminismTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3593C7A78C4DB15293ED6F47 /* CoverageDeterminismTest.swift */; };
 		4B46C972C1518B04075D7EED /* DWARFSymbolizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F1917814603DE56511E5F24 /* DWARFSymbolizer.swift */; };
+		4C41F90922E433818DD28567 /* XcodeBenchmarkRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41F409F1533CF15674AFAAAC /* XcodeBenchmarkRunner.swift */; };
 		4CD221E7828FFFA5D503E515 /* GenericTimerPollerReproductionTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 779153C9B2EE2604BB0510F4 /* GenericTimerPollerReproductionTest.swift */; };
 		4D084EAD4D986C3036915DA8 /* Dependencies in Frameworks */ = {isa = PBXBuildFile; productRef = ACF4244C122A62263A93B0DE /* Dependencies */; };
 		4E80F115414D70956138C81C /* UInt8+MutatorProviding.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE585F0A050A5BF56B67442E /* UInt8+MutatorProviding.swift */; };
@@ -119,7 +116,6 @@
 		5CE75ACE29DD3F8860FAA19D /* STADSPlateauDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1733E8C2C5D2FC2BC7394036 /* STADSPlateauDetector.swift */; };
 		5D7BD139A169A1190764B4E8 /* CoverageGapPluginTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DCC188A42F8F55099B6EC2C /* CoverageGapPluginTests.swift */; };
 		60EAC5C2EFECC65D3C9DCA3E /* ScheduleControl.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FA1A34B8FC6F4EFE3022741B /* ScheduleControl.framework */; };
-		61031F0CE3C1B19C1D04DF89 /* PropertyTestingKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 2595E9AD80DBFC77F241A7E7 /* PropertyTestingKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		61385ABD9D088DA7B1BCEB13 /* BoolMutators.swift in Sources */ = {isa = PBXBuildFile; fileRef = F82662CE734CB5CCF8C0C782 /* BoolMutators.swift */; };
 		61437804FBED0EADE0671F2B /* CoverageEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDD1EC805CD71A270C692864 /* CoverageEngine.swift */; };
 		619E8CA36EC2421D248ADCD8 /* FeatureOwnershipLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F2E59331674D16FC32BD5A7 /* FeatureOwnershipLedger.swift */; };
@@ -131,6 +127,7 @@
 		699B38A3B7C7104055FCE349 /* ArraySequenceInsertionMutator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A0C816E3E7C04A2F173CCAF /* ArraySequenceInsertionMutator.swift */; };
 		6A0F5613921D49D2A8E2E295 /* TrieEdgeHookTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6528B38B2BEED018604E6FC /* TrieEdgeHookTests.swift */; };
 		6A10CEAD75E37BA62F768048 /* SanCovHooks.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 662FDA7546F253A8CAE418AB /* SanCovHooks.framework */; };
+		6B04FD1AE42E9CCDD4D30D26 /* XcodeBenchmarkRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41F409F1533CF15674AFAAAC /* XcodeBenchmarkRunner.swift */; };
 		6C92AFA4A8A89008D14C5645 /* SanCovIsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34658F2420967EA35E38058D /* SanCovIsolationTests.swift */; };
 		6CB2ABCF9D35BB094D3D11ED /* FuzzStatsAccountingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8955074B94D7B6D470F922F2 /* FuzzStatsAccountingTests.swift */; };
 		6CD0FA53019EDA7916CADDFB /* InterleavingContrastTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AB4321B41C4D8E4DA5D3BA0 /* InterleavingContrastTest.swift */; };
@@ -169,7 +166,6 @@
 		8ACD8EE65590E12676E039BF /* DoubleBoundaryMutator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E13D393F8FDEFB8D8A5087D /* DoubleBoundaryMutator.swift */; };
 		8BD6A306A5F55973C4C54AEB /* EdgeObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95BCE905C5A7F433C213114 /* EdgeObserver.swift */; };
 		8CD349B9F240C63390CA1782 /* XSSMutator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C71654D1483924FFD0DD97F8 /* XSSMutator.swift */; };
-		8CF3A47866F2115E90BB94D3 /* FuzzCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 69A1455BBDC81EED5F1D2C67 /* FuzzCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		8D4A983DD7DF4F96D9676B31 /* PathTrieStrategy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0BCEAA419004D9808AB03E0 /* PathTrieStrategy.swift */; };
 		8EEA1B717BCD397550E158DE /* String+Shrinkable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94B31238BF5C1F4F477E6940 /* String+Shrinkable.swift */; };
 		8FDD8210ED2B765130F5F9E0 /* SparseCoverage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5669C63A62C2D9172D949DCE /* SparseCoverage.swift */; };
@@ -181,7 +177,6 @@
 		938AEE5F4F543864E107511E /* RoutingBranchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F2C248AA992042CBD7C555D /* RoutingBranchTests.swift */; };
 		94597A6D6154EF4888C34AB1 /* FeatureOwnershipTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B69E2CAD9A2DA23DFBCC5890 /* FeatureOwnershipTests.swift */; };
 		958ADDE946E9CD95EC9CB590 /* StopOnFirstFailurePluginTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9A2D6D2D787FF8BD1869F6F /* StopOnFirstFailurePluginTests.swift */; };
-		95A92958FD086AD9481BA7F5 /* GenericTimerPoller.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5AAFECCE3AA98E503089E0B7 /* GenericTimerPoller.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		9617C4044A96AF4D9B014040 /* IdentityMutantRateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EDEC0EE17BFE2A1E440227B /* IdentityMutantRateTests.swift */; };
 		9900DE76B0490D232B206DAD /* IssueDetection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C06258AF546FB539D68605D /* IssueDetection.swift */; };
 		997046243B39595955A73A07 /* CoverageGap.swift in Sources */ = {isa = PBXBuildFile; fileRef = E710A18D4C3A68A36CF37040 /* CoverageGap.swift */; };
@@ -216,7 +211,6 @@
 		B9388FEEBE26B8B839F43200 /* CoverageProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2877E9AFD268BEF06837122D /* CoverageProbe.swift */; };
 		BA302D143C2AD3179A694BB4 /* Mutator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D874BB685758F72CF6997938 /* Mutator.swift */; };
 		BB12D7626EF30141E6A69CE5 /* GenericTimerPollerFuzzTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62F1397203B8C83BB3068B5A /* GenericTimerPollerFuzzTests.swift */; };
-		BB317568B96C33EA9BBBDC4F /* PropertyTestingKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 2595E9AD80DBFC77F241A7E7 /* PropertyTestingKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		BEBBA20C60FAF1E749C4427D /* SanCovCounters.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A865DFA08A7E0DE3F588EDB /* SanCovCounters.swift */; };
 		BF123F4F34E5D11401D26E11 /* ScheduleControl.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = FA1A34B8FC6F4EFE3022741B /* ScheduleControl.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		C0636E49780CF2A22E43DF61 /* UInt+MutatorProviding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DD0134BA5F87EB0A07CFA74 /* UInt+MutatorProviding.swift */; };
@@ -224,7 +218,6 @@
 		C109C8B055AFA44A7D3EB58D /* FileManagerClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28AF15F08031238EDC5128DE /* FileManagerClient.swift */; };
 		C1960FC757B9F4FF703FBC4E /* SanCovHooks.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 662FDA7546F253A8CAE418AB /* SanCovHooks.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		C233258461FDA5AEAA66A5BD /* PoolCapacityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F0FBDC1A9D5494CB98ECCCE /* PoolCapacityTests.swift */; };
-		C2C82D49D24E64D72F020B58 /* PropertyTestingKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 2595E9AD80DBFC77F241A7E7 /* PropertyTestingKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		C352BBDC8B2905DE42CD9BDA /* TestHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5694654408A37C1D96C8CCA5 /* TestHelpers.swift */; };
 		C3CCD2C9B56E9E0FC0574642 /* CoverageGapDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5A515E40A855C623BC509BC /* CoverageGapDetector.swift */; };
 		C4CA91D28891C5AF58592017 /* CorpusEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF32C2B55AF51B9BB8C58AD8 /* CorpusEntry.swift */; };
@@ -274,11 +267,9 @@
 		EBEE3E7D3979455A86AF45AD /* Clocks in Frameworks */ = {isa = PBXBuildFile; productRef = 75307C61A778CA9F0809F76C /* Clocks */; };
 		ECD555A23EB1EF2A46A300BA /* TestCaseShrinker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19A31AE640E58BD0580C569D /* TestCaseShrinker.swift */; };
 		ECFC2E14065A547519435451 /* FuzzEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59B14BDAA52A6B67F749FA93 /* FuzzEngine.swift */; };
-		EE31AE34D338AEF804DF8E8A /* PropertyTestingKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 2595E9AD80DBFC77F241A7E7 /* PropertyTestingKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		F052FC5AD62C0559D4631284 /* PathTrie.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0949B41FDB1F7399BF85852B /* PathTrie.swift */; };
 		F175208C6823ED3BC2A92224 /* PropertyTestingKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2595E9AD80DBFC77F241A7E7 /* PropertyTestingKit.framework */; };
 		F63BA597B8068668511D3B8E /* ContextRecorderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 257B1E9613373B2BF2E9934E /* ContextRecorderTests.swift */; };
-		F721D9CEB032EC80C6F3DCF3 /* PropertyTestingKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 2595E9AD80DBFC77F241A7E7 /* PropertyTestingKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		F72C3192C96211FD0E5D9C53 /* SchedulerCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F00C937566BBAE28DC9DE16 /* SchedulerCore.swift */; };
 		F7720F80A165FC2F9985DC0A /* EmptyStringMutator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C87F4E945BE97E033C1A2F94 /* EmptyStringMutator.swift */; };
 		F83F9F7D687966EEEAC7863A /* SanCovHooks.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 662FDA7546F253A8CAE418AB /* SanCovHooks.framework */; };
@@ -534,8 +525,6 @@
 			files = (
 				C1960FC757B9F4FF703FBC4E /* SanCovHooks.framework in Embed Frameworks */,
 				BF123F4F34E5D11401D26E11 /* ScheduleControl.framework in Embed Frameworks */,
-				EE31AE34D338AEF804DF8E8A /* PropertyTestingKit.framework in Embed Frameworks */,
-				95A92958FD086AD9481BA7F5 /* GenericTimerPoller.framework in Embed Frameworks */,
 			);
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -547,8 +536,6 @@
 			dstSubfolderSpec = 10;
 			files = (
 				B17D5E735A382D9331EA8FEC /* SanCovHooks.framework in Embed Frameworks */,
-				408691F1E373D68F229EA2D0 /* FuzzCore.framework in Embed Frameworks */,
-				BB317568B96C33EA9BBBDC4F /* PropertyTestingKit.framework in Embed Frameworks */,
 			);
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -560,8 +547,6 @@
 			dstSubfolderSpec = 10;
 			files = (
 				AF9983B417E8F3A9D875EB4A /* SanCovHooks.framework in Embed Frameworks */,
-				0FA0E77547B0AA657B212FA4 /* FuzzCore.framework in Embed Frameworks */,
-				61031F0CE3C1B19C1D04DF89 /* PropertyTestingKit.framework in Embed Frameworks */,
 			);
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -573,7 +558,6 @@
 			dstSubfolderSpec = 10;
 			files = (
 				715ACB0EEB37AA3E347AC604 /* SanCovHooks.framework in Embed Frameworks */,
-				C2C82D49D24E64D72F020B58 /* PropertyTestingKit.framework in Embed Frameworks */,
 			);
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -585,7 +569,6 @@
 			dstSubfolderSpec = 10;
 			files = (
 				39A37D202D51C735DD44C2F8 /* SanCovHooks.framework in Embed Frameworks */,
-				20F73DB698F40134660DEB4E /* PropertyTestingKit.framework in Embed Frameworks */,
 			);
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -597,9 +580,6 @@
 			dstSubfolderSpec = 10;
 			files = (
 				814309179FD818830027854B /* SanCovHooks.framework in Embed Frameworks */,
-				8CF3A47866F2115E90BB94D3 /* FuzzCore.framework in Embed Frameworks */,
-				2E5086739C829483E36FA60A /* GenericTimerPoller.framework in Embed Frameworks */,
-				F721D9CEB032EC80C6F3DCF3 /* PropertyTestingKit.framework in Embed Frameworks */,
 				0777E5DFF395C248C209EBC5 /* ScheduleControl.framework in Embed Frameworks */,
 			);
 			name = "Embed Frameworks";
@@ -673,6 +653,7 @@
 		3F1917814603DE56511E5F24 /* DWARFSymbolizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DWARFSymbolizer.swift; sourceTree = "<group>"; };
 		3F2C248AA992042CBD7C555D /* RoutingBranchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutingBranchTests.swift; sourceTree = "<group>"; };
 		41D46FE2CA83F10C2DE9B2F1 /* ck_ht.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ck_ht.h; sourceTree = "<group>"; };
+		41F409F1533CF15674AFAAAC /* XcodeBenchmarkRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XcodeBenchmarkRunner.swift; sourceTree = "<group>"; };
 		43B310BD1F88DB6894FF1F29 /* SignatureMatchStrategy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignatureMatchStrategy.swift; sourceTree = "<group>"; };
 		447218A4047DEE5BBB9EFF09 /* Shrinkable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shrinkable.swift; sourceTree = "<group>"; };
 		48E05741C671DFC85D8A63A2 /* MutationScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MutationScheduler.swift; sourceTree = "<group>"; };
@@ -870,11 +851,11 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CC1AB2D6107C8AC8752A533C /* CLLVMSymbolizer.xcframework in Frameworks */,
 				6DFAE6CA811F7FD8F2C8C362 /* SanCovHooks.framework in Frameworks */,
 				D5E3DE5AAC935A598737FA84 /* FuzzCore.framework in Frameworks */,
 				FD94950386D6A9EEEBBB7756 /* GenericTimerPoller.framework in Frameworks */,
 				E2D5097DE99044658C7AE9D1 /* PropertyTestingKit.framework in Frameworks */,
-				CC1AB2D6107C8AC8752A533C /* CLLVMSymbolizer.xcframework in Frameworks */,
 				60EAC5C2EFECC65D3C9DCA3E /* ScheduleControl.framework in Frameworks */,
 				1DCA977CDD3021E0E016C3FC /* Dependencies in Frameworks */,
 				EBEE3E7D3979455A86AF45AD /* Clocks in Frameworks */,
@@ -917,10 +898,10 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7BFC1296875668A7726516ED /* CLLVMSymbolizer.xcframework in Frameworks */,
 				41ACAFC0BD7C2CB8EFFC25B3 /* SanCovHooks.framework in Frameworks */,
 				14785F29BC617BE7A8398CF1 /* FuzzCore.framework in Frameworks */,
 				D5304C43DD6EFBF89321404D /* PropertyTestingKit.framework in Frameworks */,
-				7BFC1296875668A7726516ED /* CLLVMSymbolizer.xcframework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -928,9 +909,9 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				23C5E99D876483DBA776C9D9 /* CLLVMSymbolizer.xcframework in Frameworks */,
 				9F1D0263653AF466AEF4DBA8 /* SanCovHooks.framework in Frameworks */,
 				A1B5C9D7B4345854FF5D488A /* PropertyTestingKit.framework in Frameworks */,
-				23C5E99D876483DBA776C9D9 /* CLLVMSymbolizer.xcframework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -938,9 +919,9 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C5EA3A8B45ABECE88839D71E /* CLLVMSymbolizer.xcframework in Frameworks */,
 				DA06181B96501EDCC678BC3C /* SanCovHooks.framework in Frameworks */,
 				F175208C6823ED3BC2A92224 /* PropertyTestingKit.framework in Frameworks */,
-				C5EA3A8B45ABECE88839D71E /* CLLVMSymbolizer.xcframework in Frameworks */,
 				589D0164A415C152CDD4B160 /* Benchmark in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -949,9 +930,9 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0FEAE106956A7A36CCBAEB9D /* CLLVMSymbolizer.xcframework in Frameworks */,
 				CCF76F07F45E84F627091BBA /* SanCovHooks.framework in Frameworks */,
 				2DC1B96A3FA7B3578DB69E7F /* PropertyTestingKit.framework in Frameworks */,
-				0FEAE106956A7A36CCBAEB9D /* CLLVMSymbolizer.xcframework in Frameworks */,
 				534C8AE7D3768059DDAEA18D /* Benchmark in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -960,9 +941,9 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E467CFA39DB2FEAC2CDE3A97 /* CLLVMSymbolizer.xcframework in Frameworks */,
 				4663207B9583FDBBC72B6069 /* SanCovHooks.framework in Frameworks */,
 				12A60D9B93CB08AA344DB38E /* PropertyTestingKit.framework in Frameworks */,
-				E467CFA39DB2FEAC2CDE3A97 /* CLLVMSymbolizer.xcframework in Frameworks */,
 				05F055EADD40F4365178D246 /* Dependencies in Frameworks */,
 				572C749DD0725E1AF0BB701F /* FunctionSpy in Frameworks */,
 			);
@@ -997,10 +978,10 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7C477F30B96B0F61CE108072 /* CLLVMSymbolizer.xcframework in Frameworks */,
 				581A754F27AEC552AA13E0A1 /* SanCovHooks.framework in Frameworks */,
 				278C0BBB25AD6646850AECA4 /* ScheduleControl.framework in Frameworks */,
 				0825A5AEA146DB0E4EECE682 /* PropertyTestingKit.framework in Frameworks */,
-				7C477F30B96B0F61CE108072 /* CLLVMSymbolizer.xcframework in Frameworks */,
 				930C4CD6291AF3BB931A9FB3 /* GenericTimerPoller.framework in Frameworks */,
 				7CFBBE498A187CF8D55FF15B /* Dependencies in Frameworks */,
 				88B2BC9C932B354AFB8F3358 /* Clocks in Frameworks */,
@@ -1011,10 +992,10 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				6330DB2935DFBB4D81F76B9B /* CLLVMSymbolizer.xcframework in Frameworks */,
 				05FC7400D202E26D73071D5F /* SanCovHooks.framework in Frameworks */,
 				C6CBA3BAFB7A3E67DDF36324 /* FuzzCore.framework in Frameworks */,
 				286622DA029C3AC20D7DA262 /* PropertyTestingKit.framework in Frameworks */,
-				6330DB2935DFBB4D81F76B9B /* CLLVMSymbolizer.xcframework in Frameworks */,
 				CFEE279397531A3509632FAA /* Dependencies in Frameworks */,
 				A69B02004FE6EF9488B61B79 /* Clocks in Frameworks */,
 				B7C8F6A30683A8502E6CE1C0 /* FunctionSpy in Frameworks */,
@@ -1064,6 +1045,7 @@
 		23F43A795965F6FB0B6C1005 = {
 			isa = PBXGroup;
 			children = (
+				5B5F482487569DD817A5607E /* Benchmarks */,
 				D90E9AECF33092EB6E4921C9 /* CoverageBenchmarks */,
 				EB6307F8963C641596049BFF /* CScheduleHooks */,
 				B46DBC0B337328C17B406B4F /* EdgeHooks */,
@@ -1305,6 +1287,14 @@
 				FF840C500FFAB067BC638703 /* ck_pr.h */,
 			);
 			path = ppc64;
+			sourceTree = "<group>";
+		};
+		5B5F482487569DD817A5607E /* Benchmarks */ = {
+			isa = PBXGroup;
+			children = (
+				41F409F1533CF15674AFAAAC /* XcodeBenchmarkRunner.swift */,
+			);
+			path = Benchmarks;
 			sourceTree = "<group>";
 		};
 		6550B205DDC57BD20D304EB7 /* ScheduleControl */ = {
@@ -1902,7 +1892,7 @@
 			);
 			productName = PropertyTestingKit;
 			productReference = 2595E9AD80DBFC77F241A7E7 /* PropertyTestingKit.framework */;
-			productType = "com.apple.product-type.framework";
+			productType = "com.apple.product-type.framework.static";
 		};
 		5F7ED0684477D1C9FC1834A5 /* CoverageBenchmarks */ = {
 			isa = PBXNativeTarget;
@@ -1961,7 +1951,7 @@
 			);
 			productName = GenericTimerPoller;
 			productReference = 5AAFECCE3AA98E503089E0B7 /* GenericTimerPoller.framework */;
-			productType = "com.apple.product-type.framework";
+			productType = "com.apple.product-type.framework.static";
 		};
 		B0BE09FFE9F586EDF3FC5EB9 /* TSanTests */ = {
 			isa = PBXNativeTarget;
@@ -2071,7 +2061,7 @@
 			);
 			productName = FuzzCore;
 			productReference = 69A1455BBDC81EED5F1D2C67 /* FuzzCore.framework */;
-			productType = "com.apple.product-type.framework";
+			productType = "com.apple.product-type.framework.static";
 		};
 		F74FCC35759AE6C277E7C344 /* ScheduleControlTests */ = {
 			isa = PBXNativeTarget;
@@ -2119,7 +2109,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				1210619D1E73774D621E2E7E /* XCRemoteSwiftPackageReference "FunctionSpy" */,
-				E3D499669E4759325EF6414E /* XCRemoteSwiftPackageReference "package-benchmark" */,
+				8AA8BA234BECA605234981F2 /* XCRemoteSwiftPackageReference "benchmark" */,
 				34323B18795746D81DB67B48 /* XCRemoteSwiftPackageReference "swift-atomics" */,
 				26BCDD198EBC142211D409DE /* XCRemoteSwiftPackageReference "swift-clocks" */,
 				43F21DAA57223F47B9FE88F4 /* XCRemoteSwiftPackageReference "swift-collections" */,
@@ -2298,6 +2288,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				8583A6B9CC8AE06E1F34F8C4 /* CoverageBenchmarks.swift in Sources */,
+				4C41F90922E433818DD28567 /* XcodeBenchmarkRunner.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2325,6 +2316,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E7500FB62C682AC6EC216A82 /* ProfiledBenchmark.swift in Sources */,
+				6B04FD1AE42E9CCDD4D30D26 /* XcodeBenchmarkRunner.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2636,20 +2628,19 @@
 					"\"Vendor\"",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) $(TOOLCHAIN_DIR)/usr/lib/swift/macosx $(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin";
-				LIBRARY_SEARCH_PATHS = (
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
-					"$(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin",
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) -lTesting -lclang_rt.ubsan_osx_dynamic";
-				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table -plugin-path $(TOOLCHAIN_DIR)/usr/lib/swift/host/plugins/testing";
+				OTHER_LDFLAGS = "$(inherited) -fsanitize=undefined";
+				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.schedulecontroltests;
 				PRODUCT_NAME = ScheduleControlTests;
 				SDKROOT = macosx;
 				SWIFT_INCLUDE_PATHS = (
 					"$(SRCROOT)/Sources/SanCovHooks/include",
 					"$(SRCROOT)/Sources/CScheduleHooks/include",
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
 				);
 			};
 			name = Release;
@@ -2662,8 +2653,11 @@
 					"$(inherited)",
 					"\"Vendor\"",
 				);
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) $(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin";
-				OTHER_LDFLAGS = "$(inherited) -L$(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin -lclang_rt.ubsan_osx_dynamic";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PLATFORM_DIR)/Developer/Library/Frameworks",
+				);
+				OTHER_LDFLAGS = "$(inherited) -fsanitize=undefined";
 				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.ProfiledBenchmark;
 				PRODUCT_NAME = ProfiledBenchmark;
@@ -2711,20 +2705,19 @@
 					"\"Vendor\"",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) $(TOOLCHAIN_DIR)/usr/lib/swift/macosx $(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin";
-				LIBRARY_SEARCH_PATHS = (
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
-					"$(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin",
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) -lTesting -lclang_rt.ubsan_osx_dynamic";
-				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table -plugin-path $(TOOLCHAIN_DIR)/usr/lib/swift/host/plugins/testing";
+				OTHER_LDFLAGS = "$(inherited) -fsanitize=undefined";
+				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.scratchpad;
 				PRODUCT_NAME = ScratchPad;
 				SDKROOT = macosx;
 				SWIFT_INCLUDE_PATHS = (
 					"$(SRCROOT)/Sources/SanCovHooks/include",
 					"$(SRCROOT)/Sources/CScheduleHooks/include",
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
 				);
 			};
 			name = Debug;
@@ -2765,20 +2758,19 @@
 					"\"Vendor\"",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) $(TOOLCHAIN_DIR)/usr/lib/swift/macosx $(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin";
-				LIBRARY_SEARCH_PATHS = (
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
-					"$(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin",
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) -lTesting -lclang_rt.ubsan_osx_dynamic";
-				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table -plugin-path $(TOOLCHAIN_DIR)/usr/lib/swift/host/plugins/testing";
+				OTHER_LDFLAGS = "$(inherited) -fsanitize=undefined";
+				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.sancovtests;
 				PRODUCT_NAME = SanCovTests;
 				SDKROOT = macosx;
 				SWIFT_INCLUDE_PATHS = (
 					"$(SRCROOT)/Sources/SanCovHooks/include",
 					"$(SRCROOT)/Sources/CScheduleHooks/include",
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
 				);
 			};
 			name = Release;
@@ -2793,20 +2785,19 @@
 					"\"Vendor\"",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) $(TOOLCHAIN_DIR)/usr/lib/swift/macosx $(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin";
-				LIBRARY_SEARCH_PATHS = (
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
-					"$(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin",
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) -lTesting -lclang_rt.ubsan_osx_dynamic";
-				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table -plugin-path $(TOOLCHAIN_DIR)/usr/lib/swift/host/plugins/testing";
+				OTHER_LDFLAGS = "$(inherited) -fsanitize=undefined";
+				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.tests;
 				PRODUCT_NAME = PropertyTestingKitTests;
 				SDKROOT = macosx;
 				SWIFT_INCLUDE_PATHS = (
 					"$(SRCROOT)/Sources/SanCovHooks/include",
 					"$(SRCROOT)/Sources/CScheduleHooks/include",
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
 				);
 			};
 			name = Debug;
@@ -2821,19 +2812,18 @@
 					"\"Vendor\"",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) $(TOOLCHAIN_DIR)/usr/lib/swift/macosx";
-				LIBRARY_SEARCH_PATHS = (
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) -lTesting";
-				OTHER_SWIFT_FLAGS = "$(inherited) -g -plugin-path $(TOOLCHAIN_DIR)/usr/lib/swift/host/plugins/testing";
+				OTHER_SWIFT_FLAGS = "$(inherited) -g";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.generictimerpollertests;
 				PRODUCT_NAME = GenericTimerPollerTests;
 				SDKROOT = macosx;
 				SWIFT_INCLUDE_PATHS = (
 					"$(SRCROOT)/Sources/SanCovHooks/include",
 					"$(SRCROOT)/Sources/CScheduleHooks/include",
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
 				);
 			};
 			name = Debug;
@@ -2925,7 +2915,6 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				OTHER_SWIFT_FLAGS = "$(inherited) -plugin-path $(TOOLCHAIN_DIR)/usr/lib/swift/host/plugins/testing";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.framework;
 				PRODUCT_NAME = PropertyTestingKit;
 				SDKROOT = macosx;
@@ -2933,7 +2922,6 @@
 				SWIFT_INCLUDE_PATHS = (
 					"$(SRCROOT)/Sources/SanCovHooks/include",
 					"$(SRCROOT)/Sources/CScheduleHooks/include",
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
 				);
 				VERSIONING_SYSTEM = "apple-generic";
 			};
@@ -2955,7 +2943,6 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				OTHER_SWIFT_FLAGS = "$(inherited) -plugin-path $(TOOLCHAIN_DIR)/usr/lib/swift/host/plugins/testing";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.fuzzcore;
 				PRODUCT_NAME = FuzzCore;
 				SDKROOT = macosx;
@@ -2963,7 +2950,6 @@
 				SWIFT_INCLUDE_PATHS = (
 					"$(SRCROOT)/Sources/SanCovHooks/include",
 					"$(SRCROOT)/Sources/CScheduleHooks/include",
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
 				);
 				VERSIONING_SYSTEM = "apple-generic";
 			};
@@ -2996,7 +2982,6 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				OTHER_SWIFT_FLAGS = "$(inherited) -plugin-path $(TOOLCHAIN_DIR)/usr/lib/swift/host/plugins/testing";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.framework;
 				PRODUCT_NAME = PropertyTestingKit;
 				SDKROOT = macosx;
@@ -3004,7 +2989,6 @@
 				SWIFT_INCLUDE_PATHS = (
 					"$(SRCROOT)/Sources/SanCovHooks/include",
 					"$(SRCROOT)/Sources/CScheduleHooks/include",
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
 				);
 				VERSIONING_SYSTEM = "apple-generic";
 			};
@@ -3018,8 +3002,11 @@
 					"$(inherited)",
 					"\"Vendor\"",
 				);
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) $(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin";
-				OTHER_LDFLAGS = "$(inherited) -L$(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin -lclang_rt.ubsan_osx_dynamic";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PLATFORM_DIR)/Developer/Library/Frameworks",
+				);
+				OTHER_LDFLAGS = "$(inherited) -fsanitize=undefined";
 				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.ProfiledBenchmark;
 				PRODUCT_NAME = ProfiledBenchmark;
@@ -3116,20 +3103,17 @@
 					"\"Vendor\"",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) $(TOOLCHAIN_DIR)/usr/lib/swift/macosx $(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin";
-				LIBRARY_SEARCH_PATHS = (
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
-					"$(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin",
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) -lTesting -lclang_rt.tsan_osx_dynamic";
-				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=thread -sanitize-coverage=edge,pc-table -plugin-path $(TOOLCHAIN_DIR)/usr/lib/swift/host/plugins/testing";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.tsantests;
 				PRODUCT_NAME = TSanTests;
 				SDKROOT = macosx;
 				SWIFT_INCLUDE_PATHS = (
 					"$(SRCROOT)/Sources/SanCovHooks/include",
 					"$(SRCROOT)/Sources/CScheduleHooks/include",
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
 				);
 			};
 			name = Debug;
@@ -3171,19 +3155,18 @@
 					"\"Vendor\"",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) $(TOOLCHAIN_DIR)/usr/lib/swift/macosx";
-				LIBRARY_SEARCH_PATHS = (
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) -lTesting";
-				OTHER_SWIFT_FLAGS = "$(inherited) -g -plugin-path $(TOOLCHAIN_DIR)/usr/lib/swift/host/plugins/testing";
+				OTHER_SWIFT_FLAGS = "$(inherited) -g";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.generictimerpollertests;
 				PRODUCT_NAME = GenericTimerPollerTests;
 				SDKROOT = macosx;
 				SWIFT_INCLUDE_PATHS = (
 					"$(SRCROOT)/Sources/SanCovHooks/include",
 					"$(SRCROOT)/Sources/CScheduleHooks/include",
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
 				);
 			};
 			name = Release;
@@ -3230,20 +3213,19 @@
 					"\"Vendor\"",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) $(TOOLCHAIN_DIR)/usr/lib/swift/macosx $(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin";
-				LIBRARY_SEARCH_PATHS = (
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
-					"$(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin",
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) -lTesting -lclang_rt.ubsan_osx_dynamic";
-				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table -plugin-path $(TOOLCHAIN_DIR)/usr/lib/swift/host/plugins/testing";
+				OTHER_LDFLAGS = "$(inherited) -fsanitize=undefined";
+				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.sancovtests;
 				PRODUCT_NAME = SanCovTests;
 				SDKROOT = macosx;
 				SWIFT_INCLUDE_PATHS = (
 					"$(SRCROOT)/Sources/SanCovHooks/include",
 					"$(SRCROOT)/Sources/CScheduleHooks/include",
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
 				);
 			};
 			name = Debug;
@@ -3258,20 +3240,19 @@
 					"\"Vendor\"",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) $(TOOLCHAIN_DIR)/usr/lib/swift/macosx $(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin";
-				LIBRARY_SEARCH_PATHS = (
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
-					"$(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin",
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) -lTesting -lclang_rt.ubsan_osx_dynamic";
-				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table -plugin-path $(TOOLCHAIN_DIR)/usr/lib/swift/host/plugins/testing";
+				OTHER_LDFLAGS = "$(inherited) -fsanitize=undefined";
+				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.schedulecontroltests;
 				PRODUCT_NAME = ScheduleControlTests;
 				SDKROOT = macosx;
 				SWIFT_INCLUDE_PATHS = (
 					"$(SRCROOT)/Sources/SanCovHooks/include",
 					"$(SRCROOT)/Sources/CScheduleHooks/include",
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
 				);
 			};
 			name = Debug;
@@ -3304,8 +3285,11 @@
 					"$(inherited)",
 					"\"Vendor\"",
 				);
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) $(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin";
-				OTHER_LDFLAGS = "$(inherited) -L$(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin -lclang_rt.ubsan_osx_dynamic";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PLATFORM_DIR)/Developer/Library/Frameworks",
+				);
+				OTHER_LDFLAGS = "$(inherited) -fsanitize=undefined";
 				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.CoverageBenchmarks;
 				PRODUCT_NAME = CoverageBenchmarks;
@@ -3327,20 +3311,17 @@
 					"\"Vendor\"",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) $(TOOLCHAIN_DIR)/usr/lib/swift/macosx $(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin";
-				LIBRARY_SEARCH_PATHS = (
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
-					"$(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin",
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) -lTesting -lclang_rt.tsan_osx_dynamic";
-				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=thread -sanitize-coverage=edge,pc-table -plugin-path $(TOOLCHAIN_DIR)/usr/lib/swift/host/plugins/testing";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.tsantests;
 				PRODUCT_NAME = TSanTests;
 				SDKROOT = macosx;
 				SWIFT_INCLUDE_PATHS = (
 					"$(SRCROOT)/Sources/SanCovHooks/include",
 					"$(SRCROOT)/Sources/CScheduleHooks/include",
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
 				);
 			};
 			name = Release;
@@ -3353,8 +3334,11 @@
 					"$(inherited)",
 					"\"Vendor\"",
 				);
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) $(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin";
-				OTHER_LDFLAGS = "$(inherited) -L$(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin -lclang_rt.ubsan_osx_dynamic";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PLATFORM_DIR)/Developer/Library/Frameworks",
+				);
+				OTHER_LDFLAGS = "$(inherited) -fsanitize=undefined";
 				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.CoverageBenchmarks;
 				PRODUCT_NAME = CoverageBenchmarks;
@@ -3404,6 +3388,7 @@
 				DEPLOYMENT_POSTPROCESSING = NO;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTING_SEARCH_PATHS = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_GENERATE_DEBUGGING_SYMBOLS = YES;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -3416,6 +3401,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
+				OTHER_SWIFT_FLAGS = "-package-name PropertyTestingKit";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				STRIP_INSTALLED_PRODUCT = NO;
@@ -3436,20 +3422,19 @@
 					"\"Vendor\"",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) $(TOOLCHAIN_DIR)/usr/lib/swift/macosx $(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin";
-				LIBRARY_SEARCH_PATHS = (
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
-					"$(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin",
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) -lTesting -lclang_rt.ubsan_osx_dynamic";
-				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table -plugin-path $(TOOLCHAIN_DIR)/usr/lib/swift/host/plugins/testing";
+				OTHER_LDFLAGS = "$(inherited) -fsanitize=undefined";
+				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.scratchpad;
 				PRODUCT_NAME = ScratchPad;
 				SDKROOT = macosx;
 				SWIFT_INCLUDE_PATHS = (
 					"$(SRCROOT)/Sources/SanCovHooks/include",
 					"$(SRCROOT)/Sources/CScheduleHooks/include",
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
 				);
 			};
 			name = Release;
@@ -3470,7 +3455,6 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				OTHER_SWIFT_FLAGS = "$(inherited) -plugin-path $(TOOLCHAIN_DIR)/usr/lib/swift/host/plugins/testing";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.fuzzcore;
 				PRODUCT_NAME = FuzzCore;
 				SDKROOT = macosx;
@@ -3478,7 +3462,6 @@
 				SWIFT_INCLUDE_PATHS = (
 					"$(SRCROOT)/Sources/SanCovHooks/include",
 					"$(SRCROOT)/Sources/CScheduleHooks/include",
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
 				);
 				VERSIONING_SYSTEM = "apple-generic";
 			};
@@ -3522,6 +3505,7 @@
 				DEPLOYMENT_POSTPROCESSING = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
+				ENABLE_TESTING_SEARCH_PATHS = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_GENERATE_DEBUGGING_SYMBOLS = YES;
@@ -3541,6 +3525,7 @@
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
+				OTHER_SWIFT_FLAGS = "-package-name PropertyTestingKit";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				STRIP_INSTALLED_PRODUCT = NO;
@@ -3561,20 +3546,19 @@
 					"\"Vendor\"",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) $(TOOLCHAIN_DIR)/usr/lib/swift/macosx $(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin";
-				LIBRARY_SEARCH_PATHS = (
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
-					"$(TOOLCHAIN_DIR)/usr/lib/clang/21/lib/darwin",
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) -lTesting -lclang_rt.ubsan_osx_dynamic";
-				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table -plugin-path $(TOOLCHAIN_DIR)/usr/lib/swift/host/plugins/testing";
+				OTHER_LDFLAGS = "$(inherited) -fsanitize=undefined";
+				OTHER_SWIFT_FLAGS = "$(inherited) -g -sanitize=undefined -sanitize-coverage=edge,pc-table";
 				PRODUCT_BUNDLE_IDENTIFIER = com.propertytestingkit.tests;
 				PRODUCT_NAME = PropertyTestingKitTests;
 				SDKROOT = macosx;
 				SWIFT_INCLUDE_PATHS = (
 					"$(SRCROOT)/Sources/SanCovHooks/include",
 					"$(SRCROOT)/Sources/CScheduleHooks/include",
-					"$(TOOLCHAIN_DIR)/usr/lib/swift/macosx",
 				);
 			};
 			name = Release;
@@ -3734,7 +3718,7 @@
 			repositoryURL = "https://github.com/pointfreeco/xctest-dynamic-overlay.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.0.0;
+				minimumVersion = 1.9.0;
 			};
 		};
 		1210619D1E73774D621E2E7E /* XCRemoteSwiftPackageReference "FunctionSpy" */ = {
@@ -3769,6 +3753,14 @@
 				minimumVersion = 1.1.0;
 			};
 		};
+		8AA8BA234BECA605234981F2 /* XCRemoteSwiftPackageReference "benchmark" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/ordo-one/benchmark.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.39.1;
+			};
+		};
 		8F542FCA7815061F84A8ED91 /* XCRemoteSwiftPackageReference "swift-concurrency-extras" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/pointfreeco/swift-concurrency-extras.git";
@@ -3777,20 +3769,12 @@
 				minimumVersion = 1.0.0;
 			};
 		};
-		E3D499669E4759325EF6414E /* XCRemoteSwiftPackageReference "package-benchmark" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/ordo-one/package-benchmark.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 1.27.3;
-			};
-		};
 		FE7753DCDC2B738759F3B507 /* XCRemoteSwiftPackageReference "swift-dependencies" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/pointfreeco/swift-dependencies.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.6.0;
+				minimumVersion = 1.12.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -3878,7 +3862,7 @@
 		};
 		E6A87E5EFC33D405ECEDD0E1 /* Benchmark */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = E3D499669E4759325EF6414E /* XCRemoteSwiftPackageReference "package-benchmark" */;
+			package = 8AA8BA234BECA605234981F2 /* XCRemoteSwiftPackageReference "benchmark" */;
 			productName = Benchmark;
 		};
 		ED638EEB32787F0136CC6158 /* DequeModule */ = {
@@ -3903,7 +3887,7 @@
 		};
 		FD911ACF527827DA331405BD /* Benchmark */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = E3D499669E4759325EF6414E /* XCRemoteSwiftPackageReference "package-benchmark" */;
+			package = 8AA8BA234BECA605234981F2 /* XCRemoteSwiftPackageReference "benchmark" */;
 			productName = Benchmark;
 		};
 /* End XCSwiftPackageProductDependency section */

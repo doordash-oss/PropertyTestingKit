@@ -18,18 +18,24 @@
 import Testing
 import Foundation
 
+// Use one tuple type as the enum parameter so these types work with Swift 6.3.
+public typealias SyncPluginEvent<each T: Sendable> = SyncPluginEventPayload<(repeat each T)>
+public typealias AsyncPluginEvent<each T: Sendable> = AsyncPluginEventPayload<(repeat each T)>
+public typealias FuzzPluginAction<each T: Sendable> = FuzzPluginActionPayload<(repeat each T)>
+public typealias AnalysisAction<each T: Sendable> = AnalysisActionPayload<(repeat each T)>
+
 // MARK: - Sync Plugin Events (Hot Path)
 
 /// Synchronous events dispatched to plugins during fuzzing.
 /// These are called millions of times and must be handled synchronously.
-public enum SyncPluginEvent<each T: Sendable>: Sendable {
+public enum SyncPluginEventPayload<Input: Sendable>: Sendable {
     /// An iteration completed.
     case iteration(IterationContext)
 
     /// Context provided after each iteration.
     public struct IterationContext: Sendable {
         /// The input that was tested in this iteration.
-        public let input: (repeat each T)
+        public let input: Input
         /// Schedule bytes used for this iteration's task ordering.
         /// Non-nil when schedule fuzzing is enabled.
         public let scheduleBytes: [UInt8]?
@@ -59,7 +65,7 @@ public enum SyncPluginEvent<each T: Sendable>: Sendable {
         public let parentID: Int?
 
         public init(
-            input: consuming (repeat each T),
+            input: consuming Input,
             scheduleBytes: [UInt8]? = nil,
             queueCount: Int = 0,
             executionContext: RawExecutionContext = RawExecutionContext(),
@@ -78,7 +84,7 @@ public enum SyncPluginEvent<each T: Sendable>: Sendable {
 
 /// Asynchronous events dispatched to plugins during fuzzing.
 /// These are called rarely and can be handled asynchronously.
-public enum AsyncPluginEvent<each T: Sendable>: Sendable {
+public enum AsyncPluginEventPayload<Input: Sendable>: Sendable {
     /// Fuzzing is starting.
     case start(StartContext)
 
@@ -128,11 +134,11 @@ public enum AsyncPluginEvent<each T: Sendable>: Sendable {
     /// Context provided when a test failure is found.
     public struct FailureFoundContext: @unchecked Sendable {
         /// The input that caused the failure.
-        public let input: (repeat each T)
+        public let input: Input
         /// Schedule bytes used for this iteration's task ordering.
         public let scheduleBytes: [UInt8]?
         /// The test closure for shrinking attempts.
-        public let test: @Sendable ((repeat each T)) async throws -> Void
+        public let test: @Sendable (Input) async throws -> Void
         /// Source location where the fuzz test was called.
         public let sourceLocation: SourceLocation
         /// The failing run's per-execution instrumentation signals. A plugin
@@ -142,9 +148,9 @@ public enum AsyncPluginEvent<each T: Sendable>: Sendable {
         public let executionContext: RawExecutionContext
 
         public init(
-            input: consuming (repeat each T),
+            input: consuming Input,
             scheduleBytes: [UInt8]? = nil,
-            test: @Sendable @escaping ((repeat each T)) async throws -> Void,
+            test: @Sendable @escaping (Input) async throws -> Void,
             sourceLocation: SourceLocation,
             executionContext: RawExecutionContext = RawExecutionContext()
         ) {
@@ -155,11 +161,6 @@ public enum AsyncPluginEvent<each T: Sendable>: Sendable {
             self.executionContext = executionContext
         }
     }
-}
-
-enum PluginEvent<each T: Sendable>: Sendable {
-    case sync(SyncPluginEvent<repeat each T>)
-    case async(AsyncPluginEvent<repeat each T>)
 }
 
 // MARK: - Plugin Actions
@@ -182,7 +183,7 @@ public enum StopScope: Sendable, Equatable {
 }
 
 /// Actions that plugins can return for FuzzEngine to execute.
-public enum FuzzPluginAction<each T: Sendable>: Sendable {
+public enum FuzzPluginActionPayload<Input: Sendable>: Sendable {
     /// Stop fuzzing.
     case stop(StopAction)
     /// Record an issue to Swift Testing.
@@ -224,11 +225,11 @@ public enum FuzzPluginAction<each T: Sendable>: Sendable {
     /// Action to queue inputs for mutation.
     public struct QueueInputsAction: Sendable {
         /// Encoded inputs to add to the mutation queue.
-        public let inputs: [(repeat each T)]
+        public let inputs: [Input]
         /// Schedule bytes for each queued input (parallel array).
         public let scheduleBytes: [[UInt8]?]
 
-        public init(inputs: consuming [(repeat each T)], scheduleBytes: [[UInt8]?] = []) {
+        public init(inputs: consuming [Input], scheduleBytes: [[UInt8]?] = []) {
             self.inputs = inputs
             self.scheduleBytes = scheduleBytes
         }
@@ -237,7 +238,7 @@ public enum FuzzPluginAction<each T: Sendable>: Sendable {
     /// Action to select an input for mutation.
     public struct SelectForMutationAction: Sendable {
         /// The input to select for mutation.
-        public let input: (repeat each T)
+        public let input: Input
         /// Schedule bytes to mutate alongside the input.
         public let scheduleBytes: [UInt8]?
         /// Opaque lineage tag: the engine stamps it on every mutant this
@@ -248,7 +249,7 @@ public enum FuzzPluginAction<each T: Sendable>: Sendable {
         /// contract this implies.
         public let originID: Int?
 
-        public init(input: consuming (repeat each T), scheduleBytes: [UInt8]? = nil, originID: Int? = nil) {
+        public init(input: consuming Input, scheduleBytes: [UInt8]? = nil, originID: Int? = nil) {
             self.input = input
             self.scheduleBytes = scheduleBytes
             self.originID = originID
@@ -258,7 +259,7 @@ public enum FuzzPluginAction<each T: Sendable>: Sendable {
     /// Action to submit an input to the corpus.
     public struct SubmitToCorpusAction: Sendable {
         /// The input to submit to the corpus.
-        public let input: (repeat each T)
+        public let input: Input
         /// Schedule bytes for this corpus entry.
         public let scheduleBytes: [UInt8]?
         public let sparseCoverage: SparseCoverage
@@ -266,7 +267,7 @@ public enum FuzzPluginAction<each T: Sendable>: Sendable {
         public let failureInfo: FailureInfo?
 
         public init(
-            input: consuming (repeat each T),
+            input: consuming Input,
             scheduleBytes: [UInt8]? = nil,
             sparseCoverage: SparseCoverage,
             entryType: CorpusEntryType,
@@ -295,18 +296,18 @@ public enum FuzzPluginAction<each T: Sendable>: Sendable {
 ///
 /// The payloads are reused from `FuzzPluginAction` so there is one source of truth
 /// and `lifted()` is a pure re-tag with no copying.
-public enum AnalysisAction<each T: Sendable>: Sendable {
+public enum AnalysisActionPayload<Input: Sendable>: Sendable {
     /// Stop the run.
-    case stop(FuzzPluginAction<repeat each T>.StopAction)
+    case stop(FuzzPluginActionPayload<Input>.StopAction)
     /// Record an issue to Swift Testing.
-    case recordIssue(FuzzPluginAction<repeat each T>.IssueAction)
+    case recordIssue(FuzzPluginActionPayload<Input>.IssueAction)
 
     /// Widen this analysis action into the full `FuzzPluginAction`. Total and
     /// lossless — the only direction that exists. There is intentionally no
     /// `FuzzPluginAction -> AnalysisAction`, since that would be the partial,
     /// write-discarding direction this type is designed to forbid.
     @inlinable
-    public func lifted() -> FuzzPluginAction<repeat each T> {
+    public func lifted() -> FuzzPluginActionPayload<Input> {
         switch self {
         case .stop(let action): return .stop(action)
         case .recordIssue(let action): return .recordIssue(action)

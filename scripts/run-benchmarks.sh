@@ -3,8 +3,8 @@
 # Build and run benchmarks using the local toolchain and runtime.
 #
 # Usage:
-#   ./scripts/run-benchmarks.sh                       # Run all benchmarks (release mode)
-#   ./scripts/run-benchmarks.sh --debug-build         # Run all benchmarks (debug mode with coverage)
+#   ./scripts/run-benchmarks.sh                       # Run all benchmarks in release mode
+#   ./scripts/run-benchmarks.sh --benchmark-build-configuration debug
 #   ./scripts/run-benchmarks.sh --filter "fuzz"       # Filter benchmarks by regex
 #   ./scripts/run-benchmarks.sh baseline update v1    # Save baseline named "v1"
 #   ./scripts/run-benchmarks.sh baseline compare v1   # Compare current run to "v1"
@@ -13,7 +13,6 @@
 #   ./scripts/run-benchmarks.sh --compare-last 3      # Compare to the 3 most recent baselines
 #
 # All standard swift package benchmark options are supported.
-# Use --debug-build to enable coverage instrumentation for fuzzing benchmarks.
 #
 
 set -e
@@ -56,6 +55,10 @@ while [[ $# -gt 0 ]]; do
             else
                 COMPARE_LAST=1
             fi
+            ;;
+        --debug-build)
+            REMAINING_ARGS+=("--benchmark-build-configuration" "debug")
+            shift
             ;;
         *)
             REMAINING_ARGS+=("$1")
@@ -161,14 +164,10 @@ ln -sf "$LOCAL_RUNTIME/libTesting.dylib" "$BUILD_OUTPUT_DIR/libTesting.dylib"
 ln -sf "$LOCAL_RUNTIME/libswift_Concurrency.dylib" "$BUILD_OUTPUT_DIR/libswift_Concurrency.dylib"
 ln -sf "$LOCAL_RUNTIME/libswiftCore.dylib" "$BUILD_OUTPUT_DIR/libswiftCore.dylib"
 
-# Run via swift package benchmark
-# Use --debug-build for coverage instrumentation
-# Optimization flags are set per-target in Package.swift's swiftSettings
 exec env \
     DYLD_LIBRARY_PATH="$LOCAL_RUNTIME" \
     SWIFT_EXEC="$LOCAL_SWIFTC" \
     $LOCAL_SWIFT_PACKAGE \
         $TESTING_FLAGS \
         --allow-writing-to-package-directory benchmark \
-        --debug-build \
         "$@"

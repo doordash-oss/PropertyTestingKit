@@ -144,8 +144,11 @@ public func fuzz<each Input: Codable & Sendable>(
     filePath: StaticString = #filePath,
     function: StaticString = #function,
     line: Int = #line,
-    test: @escaping @Sendable ((repeat each Input)) async throws -> Void
+    test: @escaping @Sendable (repeat each Input) async throws -> Void
 ) async throws -> FuzzResult<repeat each Input> {
+    let tupleTest: @Sendable ((repeat each Input)) async throws -> Void = { input in
+        try await test(repeat each input)
+    }
     return try await fuzzInternal(
         mutators: (repeat each mutators),
         seeds: seeds,
@@ -159,7 +162,7 @@ public func fuzz<each Input: Codable & Sendable>(
         filePath: filePath,
         function: function,
         line: line,
-        test: test
+        test: tupleTest
     )
 }
 
@@ -196,7 +199,7 @@ func fuzzInternal<each Input: Codable & Sendable>(
 
     let testFilePath = String(describing: filePath)
     let verbose = environment.environment()["FUZZ_VERBOSE"] != nil
-    // Scheduled runs return early below (via runFlattenedSchedule, which forces a
+    // Scheduled runs return early below (via makeScheduledRun, which forces a
     // single engine itself because the task-enqueue hook is process-global), so this
     // only governs the non-scheduled path.
     let effectiveParallelism = max(1, parallelism)
@@ -205,7 +208,7 @@ func fuzzInternal<each Input: Codable & Sendable>(
     // Schedule fuzzing runs over the flattened pack `([UInt8], repeat each Input)`:
     // the schedule bytes become input element 0, generated/mutated/stored/persisted
     // by the same coordinator machinery as user inputs; the `ScheduleController.run`
-    // wrapping is driven by the element-0 extractor inside `runFlattenedSchedule`.
+    // wrapping is driven by the element-0 extractor inside `makeScheduledRun`.
     // The call-site `persistence` is used directly (the suite-level env override does
     // not apply to scheduled runs).
     if scheduleFuzzing {
@@ -213,7 +216,7 @@ func fuzzInternal<each Input: Codable & Sendable>(
         // Strategies are pack-agnostic (pure judgement over coverage), so the
         // user's strategy — built-in or custom — passes straight into the
         // extended-pack run; its single engine builds from the same makeEngine.
-        let peeled = await runFlattenedSchedule(
+        let runScheduled = makeScheduledRun(
             mutators: (repeat each mutators),
             seeds: seeds,
             corpusDir: corpusDir,
@@ -228,7 +231,8 @@ func fuzzInternal<each Input: Codable & Sendable>(
             line: line,
             test: test
         )
-        return try reportFuzzResult(peeled, filePath: filePath, line: line)
+        let result = await runScheduled()
+        return try reportFuzzResult(result, filePath: filePath, line: line)
     }
 
     // All corpus policy (load/save/delete, regression replay, parallel orchestration)
@@ -239,7 +243,7 @@ func fuzzInternal<each Input: Codable & Sendable>(
     case .fuzz(let resolved):
         try requireCoverage()
         result = await runFuzz(
-            mutators: mutators,
+            mutators: (repeat each mutators),
             userSeeds: seeds,
             corpusDir: corpusDir,
             persistence: resolved,
@@ -261,7 +265,7 @@ func fuzzInternal<each Input: Codable & Sendable>(
         // fuzz call carries never run during the forced regression — the no-write
         // guarantee holds structurally. For analysis during regression, call regress(...).
         result = await runReplay(
-            mutators: mutators,
+            mutators: (repeat each mutators),
             corpusDir: corpusDir,
             duration: duration,
             verbose: verbose,
@@ -297,7 +301,7 @@ func regressInternal<each Input: Codable & Sendable>(
     // Replay only — the analysis plugins (which emit only stop/recordIssue) run on both the
     // sync and async paths inside the coordinator; no write action can reach the replay.
     let result = await runReplay(
-        mutators: mutators,
+        mutators: (repeat each mutators),
         corpusDir: corpusDir,
         duration: duration,
         verbose: verbose,
@@ -359,7 +363,7 @@ public func fuzz<each Input: MutatorProviding & Codable & Sendable>(
     filePath: StaticString = #filePath,
     function: StaticString = #function,
     line: Int = #line,
-    test: @escaping @Sendable ((repeat each Input)) async throws -> Void
+    test: @escaping @Sendable (repeat each Input) async throws -> Void
 ) async throws -> FuzzResult<repeat each Input> {
     try await fuzz(
         using: repeat (each Input).defaultMutator,
@@ -404,18 +408,21 @@ public func regress<each Input: MutatorProviding & Codable & Sendable>(
     filePath: StaticString = #filePath,
     function: StaticString = #function,
     line: Int = #line,
-    test: @escaping @Sendable ((repeat each Input)) async throws -> Void
+    test: @escaping @Sendable (repeat each Input) async throws -> Void
 ) async throws -> FuzzResult<repeat each Input> {
     // Replay does not generate inputs, so the mutators are inert here — supply the
     // type's default mutators purely to satisfy the engine's construction.
-    try await regressInternal(
+    let tupleTest: @Sendable ((repeat each Input)) async throws -> Void = { input in
+        try await test(repeat each input)
+    }
+    return try await regressInternal(
         mutators: (repeat (each Input).defaultMutator),
         duration: duration,
         plugins: plugins,
         filePath: filePath,
         function: function,
         line: line,
-        test: test
+        test: tupleTest
     )
 }
 
