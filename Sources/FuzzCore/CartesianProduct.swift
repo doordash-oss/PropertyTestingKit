@@ -14,6 +14,12 @@
 
 import Foundation
 
+/// A Cartesian product of one array contains its elements in order.
+@inlinable
+public func cartesianProduct<T>(_ input: [T]) -> [T] {
+    input
+}
+
 @inlinable
 public func cartesianProduct<each T>(_ input: repeat [each T]) -> [(repeat each T)] {
     cartesianProduct((repeat each input))
