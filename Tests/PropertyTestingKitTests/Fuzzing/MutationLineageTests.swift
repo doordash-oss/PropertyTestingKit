@@ -25,6 +25,46 @@ import Testing
 @Suite("Mutation lineage")
 struct MutationLineageTests {
 
+    @Test("Full seed queue preserves queued inputs and mutation parents across growth")
+    func preservesQueuedInputsAndParentsAfterFullSeeds() async throws {
+        struct Execution {
+            let input: Int
+            let parent: Int?
+        }
+
+        let seeds = Array(1...16)
+        let executions = SyncBox<[Execution]>([])
+        let mutator = Mutator<Int>(seeds: [], mutate: { value, _ in value + 1 }, generate: { _ in 401 })
+        let probe = FuzzPlugin<Int>(id: "queue-and-lineage", handleSync: { event in
+            guard case let .iteration(context) = event else { return [] }
+            executions.update { $0.append(Execution(input: context.input, parent: context.parentID)) }
+            switch context.input {
+            case 1: return [.queueInputs(.init(inputs: [100]))]
+            case 2: return [.selectForMutation(.init(input: 200, originID: 11))]
+            case 3: return [.selectForMutation(.init(input: 300, originID: 22))]
+            case 401: return [.stop(.init(reason: .custom("first scheduled input")))]
+            default: return []
+            }
+        })
+
+        let result = try await fuzz(
+            using: mutator, seeds: seeds, duration: .seconds(15), persistence: .ephemeral,
+            scheduler: MutationScheduler.weightedPool(generationRatio: 1),
+            parallelism: 1, plugins: { [probe] }
+        ) { (_: Int) in }
+
+        var expected = seeds.map { Execution(input: $0, parent: nil) }
+        expected.append(Execution(input: 100, parent: nil))
+        expected += Array(repeating: Execution(input: 201, parent: 11), count: 16)
+        expected += Array(repeating: Execution(input: 301, parent: 22), count: 16)
+        expected.append(Execution(input: 401, parent: nil))
+        let actual = executions.value
+        #expect(actual.map(\.input) == expected.map(\.input))
+        #expect(actual.map(\.parent) == expected.map(\.parent))
+        #expect(result.stats.seeds == seeds.count)
+        #expect(result.stats.generations == 1)
+    }
+
     @Test("originID rides the queue and returns as parentID on mutant iterations")
     func originIDReturnsAsParentID() async throws {
         let queueParents = SyncBox<Set<Int>>([])
