@@ -68,17 +68,28 @@ struct TestCaseShrinker<T: Shrinkable & Sendable>: Sendable {
         input: T,
         test: @escaping (T) async -> ShrinkResult
     ) async -> (minimized: T, stats: ShrinkStats) {
-        let startTime = dateClient.now()
+        var budget = ShrinkBudget(config: config, dateClient: dateClient)
+        let minimized = await Self.shrink(input: input, budget: &budget, test: test)
+        let stats = budget.stats(
+            originalSize: input.shrinkableElementCount,
+            minimizedSize: minimized.shrinkableElementCount
+        )
+        return (minimized, stats)
+    }
+
+    static func shrink(
+        input: T,
+        budget: inout ShrinkBudget,
+        test: (T) async -> ShrinkResult
+    ) async -> T {
+        let config = budget.config
         var current = input
-        var candidatesTested = 0
-        var timedOut = false
-        var maxExecutionsReached = false
 
         // Phase 1: Delta debugging - try removing chunks
         var granularity = config.initialGranularity
         var improved = true
 
-        while improved && granularity >= config.minGranularity {
+        while improved && granularity >= config.minGranularity && budget.canContinue {
             improved = false
             let elementCount = current.shrinkableElementCount
 
@@ -87,43 +98,27 @@ struct TestCaseShrinker<T: Shrinkable & Sendable>: Sendable {
             // Calculate chunk size
             let chunkSize = max(1, elementCount / granularity)
             var offset = 0
-
-            while offset < current.shrinkableElementCount {
-                // Check stopping conditions
-                if dateClient.now().timeIntervalSince(startTime) >= config.timeout {
-                    timedOut = true
-                    break
-                }
-                if candidatesTested >= config.maxExecutions {
-                    maxExecutionsReached = true
-                    break
-                }
-
+            while offset < current.shrinkableElementCount && budget.canContinue {
                 let removeStart = offset
                 let removeEnd = min(offset + chunkSize, current.shrinkableElementCount)
                 let range = removeStart..<removeEnd
 
                 if let candidate = current.candidateRemovingRange(range) {
-                    candidatesTested += 1
+                    guard budget.beginAttempt() else { break }
                     let result = await test(candidate)
-
+                    guard !Task.isCancelled else { break }
                     if result == .fail {
-                        // Candidate preserves failure - accept it
                         current = candidate
                         improved = true
                         if config.verbose {
                             print("[Shrink] Removed range \(range), new size: \(current.shrinkableElementCount)")
                         }
-                        // Don't increment offset - try removing at same position again
+                        // Try another removal at the same offset.
                         continue
                     }
                 }
-
                 offset += chunkSize
             }
-
-            if timedOut || maxExecutionsReached { break }
-
             // Increase granularity if no improvement at current level
             if !improved && granularity < current.shrinkableElementCount {
                 granularity *= 2
@@ -132,19 +127,12 @@ struct TestCaseShrinker<T: Shrinkable & Sendable>: Sendable {
         }
 
         // Phase 2: Try simplifying individual elements
-        if !timedOut && !maxExecutionsReached {
+        if budget.canContinue {
             for candidate in current.simplifiedCandidates() {
-                if candidatesTested >= config.maxExecutions {
-                    maxExecutionsReached = true
-                    break
-                }
-                if dateClient.now().timeIntervalSince(startTime) >= config.timeout {
-                    timedOut = true
-                    break
-                }
-
-                candidatesTested += 1
-                if await test(candidate) == .fail {
+                guard budget.beginAttempt() else { break }
+                let result = await test(candidate)
+                guard !Task.isCancelled else { break }
+                if result == .fail {
                     current = candidate
                     if config.verbose {
                         print("[Shrink] Simplified to size: \(current.shrinkableElementCount)")
@@ -152,26 +140,15 @@ struct TestCaseShrinker<T: Shrinkable & Sendable>: Sendable {
                 }
             }
         }
-
-        let duration = dateClient.now().timeIntervalSince(startTime)
-        let stats = ShrinkStats(
-            candidatesTested: candidatesTested,
-            originalSize: input.shrinkableElementCount,
-            minimizedSize: current.shrinkableElementCount,
-            duration: duration,
-            timedOut: timedOut,
-            maxExecutionsReached: maxExecutionsReached
-        )
-
-        return (current, stats)
+        return current
     }
 
     /// Shrink a failing input using a void-returning test.
     ///
     /// This overload accepts tests that throw or record issues via `#expect`.
     /// A candidate is considered to preserve the failure if:
-    /// - The test throws an error, OR
-    /// - The test records any issues via Swift Testing's `#expect` or `Issue.record`
+    /// - The test throws an error other than `CancellationError`.
+    /// - The test records an issue with Swift Testing's `#expect` or `Issue.record`.
     ///
     /// - Parameters:
     ///   - input: The failing input to minimize.
@@ -182,58 +159,64 @@ struct TestCaseShrinker<T: Shrinkable & Sendable>: Sendable {
         test: @escaping (T) async throws -> Void
     ) async -> (minimized: T, stats: ShrinkStats) {
         await shrink(input: input) { candidate in
-            await testToShrinkResult(candidate: candidate, test: test)
+            await shrinkResult { try await test(candidate) }
         }
     }
 }
 
-// MARK: - Test Result Conversion
+/// Tracks attempts and time across both phases and every tuple component.
+struct ShrinkBudget {
+    let config: ShrinkConfig
+    private let dateClient: DateClient
+    private let startTime: Date
+    private var candidatesTested = 0
+    private var timedOut = false
+    private var maxExecutionsReached = false
 
-/// Convert a void-returning test to a `ShrinkResult`.
-///
-/// Detects failures from:
-/// 1. Thrown errors
-/// 2. Issues recorded via `#expect` or `Issue.record`
-///
-/// - Parameters:
-///   - candidate: The input to test.
-///   - test: A void-returning test function.
-/// - Returns: `.fail` if the test throws or records issues, `.pass` otherwise.
-func testToShrinkResult<T: Sendable>(
-    candidate: T,
-    test: @escaping (T) async throws -> Void
-) async -> ShrinkResult {
-    do {
-        let issueRecorded = try await hasIssues {
-            try await test(candidate)
+    init(config: ShrinkConfig, dateClient: DateClient) {
+        self.config = config
+        self.dateClient = dateClient
+        startTime = dateClient.now()
+    }
+
+    var canContinue: Bool {
+        !timedOut && !maxExecutionsReached && !Task.isCancelled
+    }
+
+    mutating func beginAttempt() -> Bool {
+        guard canContinue else { return false }
+        if dateClient.now().timeIntervalSince(startTime) >= config.timeout {
+            timedOut = true
+            return false
         }
-        return issueRecorded ? .fail : .pass
+        if candidatesTested >= config.maxExecutions {
+            maxExecutionsReached = true
+            return false
+        }
+        guard !Task.isCancelled else { return false }
+        candidatesTested += 1
+        return true
+    }
+
+    func stats(originalSize: Int, minimizedSize: Int) -> ShrinkStats {
+        ShrinkStats(
+            candidatesTested: candidatesTested,
+            originalSize: originalSize,
+            minimizedSize: minimizedSize,
+            duration: dateClient.now().timeIntervalSince(startTime),
+            timedOut: timedOut,
+            maxExecutionsReached: maxExecutionsReached
+        )
+    }
+}
+
+/// Convert errors and Swift Testing issues into a replay result.
+func shrinkResult(test: () async throws -> Void) async -> ShrinkResult {
+    do {
+        return try await hasIssues(in: test) ? .fail : .pass
+    } catch is CancellationError {
+        return .unresolved
     } catch {
-        // Test threw an error - this is a failure
         return .fail
     }
-}
-
-// MARK: - Component Shrinking (Overload Resolution)
-
-/// Shrink a single component that conforms to Shrinkable.
-/// The compiler selects this overload for Shrinkable types.
-func shrinkComponent<T: Shrinkable & Sendable>(
-    _ value: T,
-    config: ShrinkConfig,
-    test: @escaping (T) async -> ShrinkResult
-) async -> (T, ShrinkStats) {
-    let shrinker = TestCaseShrinker<T>(config: config)
-    return await shrinker.shrink(input: value, test: test)
-}
-
-/// No-op shrink for types that don't conform to Shrinkable.
-/// The compiler selects this overload as a fallback.
-func shrinkComponent<T: Sendable>(
-    _ value: T,
-    config: ShrinkConfig,
-    test: @escaping (T) async -> ShrinkResult
-) async -> (T, ShrinkStats) {
-    // Can't shrink non-Shrinkable types, return unchanged
-    return (value, .empty)
 }

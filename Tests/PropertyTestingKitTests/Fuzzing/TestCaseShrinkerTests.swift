@@ -126,8 +126,7 @@ struct TestCaseShrinkerTests {
             candidate.contains(999) ? .fail : .pass
         }
 
-        // Either we hit max executions, or we successfully shrunk with few tests
-        #expect(stats.candidatesTested <= 10)
+        #expect(stats.candidatesTested <= 5)
         #expect(minimized.contains(999)) // Must still contain the failing element
     }
 
@@ -156,6 +155,20 @@ struct TestCaseShrinkerTests {
         #expect(minimized.contains(999)) // Must still contain the failing element
         #expect(stats.timedOut, "Should have timed out")
         #expect(stats.candidatesTested <= 5, "Should stop after few tests due to timeout")
+    }
+
+    @Test("Cancellation during simplification preserves the original string")
+    func testCancellationDuringSimplification() async {
+        let (minimized, stats) = await Task {
+            await TestCaseShrinker<String>().shrink(input: "Z") { candidate in
+                if candidate.isEmpty { return .pass }
+                withUnsafeCurrentTask { $0?.cancel() }
+                return .fail
+            }
+        }.value
+
+        #expect(minimized == "Z")
+        #expect(stats.candidatesTested == 2)
     }
 
     // MARK: - TestCaseShrinker String Tests
@@ -244,6 +257,118 @@ struct TestCaseShrinkerTests {
         #expect(minimized.0.count < 7)
         #expect(minimized.1.count < 7)
         #expect(stats.reductionRatio > 0)
+    }
+
+    @Test("Tuple components share one execution limit", arguments: [0, 1, 2])
+    func testTupleExecutionLimit(limit: Int) async {
+        let shrinker = MultiComponentShrinker(config: ShrinkConfig(maxExecutions: limit))
+        let attempts = SyncBox(0)
+        let replay: (([Int], Int, [Int])) async -> ShrinkResult = { _ in
+            attempts.update { $0 += 1 }
+            return .fail
+        }
+
+        let (minimized, stats) = await shrinker.shrink(input: ([1], 99, [2]), test: replay)
+
+        #expect(attempts.value == limit)
+        #expect(stats.candidatesTested == limit)
+        #expect(minimized == (limit >= 1 ? [] : [1], 99, limit >= 2 ? [] : [2]))
+        #expect(stats.originalSize == 2)
+        #expect(stats.minimizedSize == 2 - limit)
+        #expect(stats.maxExecutionsReached == (limit < 2))
+    }
+
+    @Test("The next tuple component uses the same timeout")
+    func testTupleTimeout() async {
+        let currentTime = SyncBox(Date(timeIntervalSince1970: 0))
+        let replay: (([Int], [Int])) async -> ShrinkResult = { _ in
+            currentTime.update { $0 = $0.addingTimeInterval(1) }
+            return .fail
+        }
+
+        let (minimized, stats) = await withDependencies {
+            $0.dateClient = DateClient(now: { currentTime.value })
+        } operation: {
+            let shrinker = MultiComponentShrinker(config: ShrinkConfig(timeout: 1))
+            return await shrinker.shrink(input: ([1], [2]), test: replay)
+        }
+
+        #expect(minimized == ([], [2]))
+        #expect(stats.candidatesTested == 1)
+        #expect(stats.timedOut)
+        #expect(stats.originalSize == 2)
+        #expect(stats.minimizedSize == 1)
+    }
+
+    @Test("A later replay uses the accepted reduction from the first component")
+    func testTupleReplayUsesCurrentComponents() async {
+        let replay: (([Int], [Int])) async -> ShrinkResult = { candidate in
+            candidate.0.isEmpty && candidate.1.isEmpty ? .pass : .fail
+        }
+
+        let (minimized, stats) = await MultiComponentShrinker().shrink(input: ([1], [2]), test: replay)
+
+        #expect(minimized == ([], [2]))
+        #expect(stats.candidatesTested == 2)
+    }
+
+    @Test("A tuple shrink in an already canceled task executes no replays")
+    func testTupleCanceledBeforeFirstReplay() async {
+        struct OriginalFailure: Error {}
+
+        let input = ([1, 2], [3, 4])
+        let attempts = SyncBox(0)
+        let replay: @Sendable (([Int], [Int])) async throws -> Void = { candidate in
+            attempts.update { $0 += 1 }
+            try Task.checkCancellation()
+            if candidate == input { throw OriginalFailure() }
+        }
+
+        let (minimized, stats) = await Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await MultiComponentShrinker().shrink(input: input, test: replay)
+        }.value
+
+        #expect(minimized == input)
+        #expect(attempts.value == 0)
+        #expect(stats.candidatesTested == 0)
+        #expect(stats.minimizedSize == 4)
+        await #expect(throws: OriginalFailure.self) { try await replay(minimized) }
+    }
+
+    @Test("Cancellation during replay preserves the last confirmed failing tuple")
+    func testTupleCanceledDuringReplay() async {
+        let input = ([1], [2, 3])
+        let replay: @Sendable (([Int], [Int])) async -> ShrinkResult = { candidate in
+            if candidate.1 == input.1 { return .fail }
+            withUnsafeCurrentTask { $0?.cancel() }
+            return .fail
+        }
+
+        let (minimized, stats) = await Task {
+            await MultiComponentShrinker().shrink(input: input, test: replay)
+        }.value
+
+        #expect(minimized == ([], [2, 3]))
+        #expect(stats.candidatesTested == 2)
+        #expect(stats.originalSize == 3)
+        #expect(stats.minimizedSize == 2)
+    }
+
+    @Test("A replay that throws CancellationError gives no evidence of failure")
+    func testTupleCancellationError() async {
+        struct OriginalFailure: Error {}
+
+        let input = ([1], [2])
+        let replay: (([Int], [Int])) async throws -> Void = { candidate in
+            if candidate.0.isEmpty { throw CancellationError() }
+            throw OriginalFailure()
+        }
+
+        let (minimized, stats) = await MultiComponentShrinker().shrink(input: input, test: replay)
+
+        #expect(minimized == ([1], []))
+        #expect(stats.candidatesTested == 2)
     }
 
     // MARK: - Void-Returning Test Overload Tests

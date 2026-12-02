@@ -16,11 +16,11 @@ import Foundation
 
 /// Configuration for test case shrinking.
 public struct ShrinkConfig: Sendable {
-    /// Maximum number of test executions during shrinking.
-    /// Prevents runaway shrinking on complex inputs.
+    /// Maximum number of candidate replays for the entire shrink, including all tuple components.
     public var maxExecutions: Int
 
-    /// Maximum time to spend shrinking.
+    /// Maximum elapsed time to start a replay, measured from the start of the shrink.
+    /// Replays in progress can finish after this time.
     public var timeout: TimeInterval
 
     /// Whether to enable verbose logging during shrinking.
