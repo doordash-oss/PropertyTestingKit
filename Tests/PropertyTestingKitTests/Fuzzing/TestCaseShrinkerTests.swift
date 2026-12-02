@@ -281,7 +281,7 @@ struct TestCaseShrinkerTests {
     @Test("The next tuple component uses the same timeout")
     func testTupleTimeout() async {
         let currentTime = SyncBox(Date(timeIntervalSince1970: 0))
-        let replay: (([Int], [Int])) async -> ShrinkResult = { _ in
+        let replay: @Sendable (([Int], [Int])) async -> ShrinkResult = { _ in
             currentTime.update { $0 = $0.addingTimeInterval(1) }
             return .fail
         }

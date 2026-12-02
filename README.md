@@ -182,6 +182,12 @@ deliberate: regression takes none of the fuzz-only knobs (`seeds`, `coverageStra
 `recordIssue`) — so it's impossible, at compile time, to hand a replay a configuration or
 a plugin that would explore or mutate the corpus.
 
+When a deadline, cancellation, or plugin stop leaves saved inputs unchecked,
+replay throws `FuzzError.incompleteReplay`. The error gives the number of saved
+inputs, the number checked, and the stop reason. A test failure found during
+replay takes precedence. Reaching the time limit during exploration ends the run
+normally when no test fails.
+
 `fuzz(...)` takes a `persistence:` policy controlling how it treats an existing corpus:
 
 | `CorpusPersistence` | Behavior |

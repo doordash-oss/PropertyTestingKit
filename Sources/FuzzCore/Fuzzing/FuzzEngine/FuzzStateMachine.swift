@@ -220,6 +220,7 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
                     let input: (repeat each Input)
                     let parentID: Int?
                     let source: SchedulerSource
+                    let isGeneration: Bool
                     if !pendingInputs.isEmpty {
                         assert(
                             pendingParents.count == pendingInputs.count,
@@ -228,11 +229,7 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
                         input = pendingInputs.removeFirstUnchecked()
                         parentID = pendingParents.removeFirstUnchecked()
                         source = .external
-                        if seedsRunCount < seeds.count {
-                            seedsRunCount += 1
-                        } else {
-                            mutantsRunCount += 1
-                        }
+                        isGeneration = false
                     } else {
                         // The scheduler owns production: it generates a fresh
                         // input or mutates one of its own retained entries. The
@@ -243,11 +240,7 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
                         input = scheduled.input
                         parentID = nil
                         source = .scheduled
-                        if scheduled.poolParentID == nil {
-                            generatedCount += 1
-                        } else {
-                            mutantsRunCount += 1
-                        }
+                        isGeneration = scheduled.poolParentID == nil
                     }
                     let currentScheduleBytes: [UInt8]? = scheduleBytesExtractor((repeat each input))
 
@@ -279,7 +272,7 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
                             try await testWithIssueCapture((repeat each input))
                         }
                     } catch is CancellationError {
-                        // Allow clean exit on cancellation
+                        // The input did not produce a result. Leave it out of the counts.
                         break
                     } catch {
                         recordFailure(input: (repeat each input), error: error)
@@ -343,6 +336,13 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
                         )
                     }
 
+                    if source == .external && seedsRunCount < seeds.count {
+                        seedsRunCount += 1
+                    } else if isGeneration {
+                        generatedCount += 1
+                    } else {
+                        mutantsRunCount += 1
+                    }
                     iterationCount += 1
                 }
             }
@@ -360,7 +360,7 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
             mutations: mutantsRunCount,
             generations: generatedCount,
             duration: startTime.distance(to: dateClient.now()),
-            stopReason: haltReason ?? .timeLimit,
+            stopReason: haltReason ?? .custom("cancelled"),
             failures: failures.count
         )
 
@@ -411,12 +411,13 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
         }
     }
 
-    /// Halts the run if the configured time budget has elapsed. The caller gates how
-    /// often this runs (every `timeLimitCheckInterval` iterations).
+    /// Checks the time budget and whether the task was cancelled after the loop check.
+    /// The caller runs this every `timeLimitCheckInterval` iterations.
     private func haltIfTimeExceeded() async -> Bool {
         // Yield to allow other tasks to run (enables parallel fuzz runs)
         await Task.yield()
         let elapsed = Duration.seconds(dateClient.now().timeIntervalSince(startTime))
+        if Task.isCancelled { return true }
         if elapsed >= config.maxDuration {
             haltReason = .timeLimit
             return true
