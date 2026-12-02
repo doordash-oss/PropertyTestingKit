@@ -423,8 +423,10 @@ public enum ScheduleController {
         maxDrainSteps: Int,
         test: @escaping @Sendable () async throws -> Void
     ) async throws {
+        try Task.checkCancellation()
         schedule_tls_init()
         await runABISelfTestOnce()
+        try Task.checkCancellation()
 
         let sessionID = Int.random(in: 1..<Int.max)
 
@@ -490,6 +492,7 @@ public enum ScheduleController {
             var idleWaits = 0
 
             while !completion.isCompleted
+                    && !Task.isCancelled
                     && dispatches < maxDrainSteps
                     && idleWaits < maxDrainSteps {
                 let count = session.count
@@ -512,7 +515,9 @@ public enum ScheduleController {
                 session.dispatch(job)
             }
 
+            // Keep a test result that is visible when the drain stops.
             let drainCompleted = completion.isCompleted
+            let drainCancelled = Task.isCancelled
 
             let pending = _sessions.withLock { sessions in
                 // An enqueue can already hold a reference to this session.
@@ -534,6 +539,7 @@ public enum ScheduleController {
             }
             if !drainCompleted {
                 testTask.cancel()
+                if drainCancelled { throw CancellationError() }
                 throw ScheduleControlError.drainStepLimitExceeded(maxDrainSteps)
             }
 

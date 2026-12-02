@@ -11,6 +11,44 @@ struct DrainConcurrencyTest {
         semaphore.wait(timeout: .now() + .seconds(3)) == .success
     }
 
+    @Test("Cancelling the caller stops the drain")
+    func cancellingCallerStopsDrain() async throws {
+        let started = DispatchSemaphore(value: 0)
+        let bodyCancelled = DispatchSemaphore(value: 0)
+        let (work, continuation) = AsyncStream<Void>.makeStream()
+        defer { continuation.finish() }
+
+        let drain = Task {
+            // Bound the test run if the drain ignores cancellation.
+            try await ScheduleController.run(scheduleBytes: [], maxDrainSteps: 20) {
+                started.signal()
+                for await _ in work {}
+                if Task.isCancelled { bodyCancelled.signal() }
+            }
+        }
+        try #require(waitForSignal(started))
+        drain.cancel()
+
+        await #expect(throws: CancellationError.self) {
+            try await drain.value
+        }
+        #expect(waitForSignal(bodyCancelled))
+    }
+
+    @Test("An already cancelled caller does not start a scheduled test")
+    func alreadyCancelledDoesNotStartTest() async {
+        let started = OSAllocatedUnfairLock(initialState: false)
+        let run = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try await ScheduleController.run(scheduleBytes: []) {
+                started.withLock { $0 = true }
+            }
+        }
+
+        await #expect(throws: CancellationError.self) { try await run.value }
+        #expect(!started.withLock { $0 })
+    }
+
     @Test("A suspended job cannot bypass the idle limit")
     func suspendedJobTimesOut() async throws {
         let limit = 8
