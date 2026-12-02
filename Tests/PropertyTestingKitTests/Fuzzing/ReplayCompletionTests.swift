@@ -202,6 +202,41 @@ struct ReplayCompletionTests {
         #expect(seen.value == [1])
     }
 
+    @Test func scheduledReplayCapturesAnIssueAfterTheBodyReturns() async throws {
+        let route = Route.scheduledForced
+        let reported = SyncBox<FuzzError?>(nil)
+        let child = SyncBox<Task<Void, Never>?>(nil)
+
+        await withKnownIssue("The replay reports the child task's failed expectation", isIntermittent: true) {
+            do {
+                _ = try await withDependencies {
+                    $0.dateClient = .constant(Self.start)
+                    $0.environment = EnvironmentClient(environment: { route.overrides })
+                    $0.corpusPersistence = Self.corpus(Data("[[[],1]]".utf8))
+                } operation: {
+                    try await route.run { input in
+                        let task = Task {
+                            for _ in 0..<4 { await Task.yield() }
+                            #expect(input == 2)
+                        }
+                        child.update { $0 = task }
+                    }
+                }
+            } catch {
+                reported.update { $0 = error as? FuzzError }
+            }
+            await child.value?.value
+        }
+
+        let error = try #require(reported.value)
+        guard case .testFailed(_, _, _, let stats) = error else {
+            Issue.record("Expected a test failure, got \(error)")
+            return
+        }
+        #expect(stats.totalInputs == 1)
+        #expect(stats.failures == 1)
+    }
+
     @Test func confirmedFailureTakesPrecedenceOverAnEarlyStop() async throws {
         let seen = SyncBox<[Int]>([])
         let reported = SyncBox<FuzzError?>(nil)

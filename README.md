@@ -528,7 +528,17 @@ Schedule control takes that decision away from the runtime and gives it to the f
 Schedule bytes are generated, saved, and replayed with the test inputs. The test
 closure receives its declared inputs. A scheduled run uses one engine, the selected
 mutation scheduler and coverage strategy, and an empty list of event plugins.
-The `ScheduleControl` module controls the order in which tasks run.
+A scheduled input waits for the body and the `Task {}` tasks it starts to
+finish. For a timer or poller, inject a clock the test can advance. Wait for
+the timer to sleep before you advance the clock. Stop the poller before the
+test body returns. The drain waits for its tasks to finish.
+
+Use `ScheduleController.detached` from `ScheduleControl` to include a detached
+task in the session. The helper carries the scheduler's context. Other task-local
+values, including Swift Testing's assertion capture scope, follow detached task
+rules. Await the task handle to check its result or error. Cancellation or a drain
+limit can end a run while tasks are still active. See the [task lifetime model](Models/ScheduledTaskLifetime/README.md).
+
 See the [TLA+ models](Models/ScheduleControl/README.md) for session routing and drain progress.
 The [PathTrie model](Models/PathTrie/README.md) covers first-hit recording, reset, and replay.
 For inherited routing during teardown and address reuse, see the [coverage context lifetime model](Models/CoverageContext/README.md).

@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import os
+import CScheduleHooks
 @testable import ScheduleControl
 
 /// Minimal test to determine if the drain loop allows concurrent job execution.
@@ -110,15 +111,124 @@ struct DrainConcurrencyTest {
         #expect(waitForSignal(bodyCancelled))
     }
 
-    @Test("Session teardown forwards jobs still in its queue")
-    func teardownForwardsPendingJobs() async throws {
-        let finished = DispatchSemaphore(value: 0)
+    private struct BodyFailure: Error {}
 
-        try await ScheduleController.run(scheduleBytes: []) {
-            _ = Task { finished.signal() }
+    @Test("The drain joins tasks started after the body returns or throws", arguments: [false, true])
+    func drainsNestedTasks(bodyThrows: Bool) async throws {
+        let child = OSAllocatedUnfairLock<Task<Bool, Never>?>(initialState: nil)
+        let grandchild = OSAllocatedUnfairLock<Task<Bool, Never>?>(initialState: nil)
+
+        do {
+            try await ScheduleController.run(scheduleBytes: []) {
+                let sessionID = schedule_tls_get_session()
+                let task = Task {
+                    let childWasScheduled = schedule_tls_get_session() == sessionID
+                    let nested = Task { schedule_tls_get_session() == sessionID }
+                    grandchild.withLock { $0 = nested }
+                    return childWasScheduled
+                }
+                child.withLock { $0 = task }
+                if bodyThrows { throw BodyFailure() }
+            }
+            #expect(!bodyThrows)
+        } catch is BodyFailure {
+            #expect(bodyThrows)
         }
 
-        #expect(waitForSignal(finished))
+        let childTask = try #require(child.withLock { $0 })
+        #expect(await childTask.value)
+        let grandchildTask = try #require(grandchild.withLock { $0 })
+        #expect(await grandchildTask.value)
+    }
+
+    @Test("A suspended child keeps the drain open when its queue is empty")
+    func suspendedChildKeepsDrainOpen() async throws {
+        let limit = 24
+        let parked = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let resume = OSAllocatedUnfairLock<CheckedContinuation<Void, Never>?>(initialState: nil)
+        let child = OSAllocatedUnfairLock<Task<Void, Never>?>(initialState: nil)
+        let bodyReturned = OSAllocatedUnfairLock(initialState: false)
+
+        let error = await #expect(throws: ScheduleControlError.self) {
+            try await ScheduleController.run(scheduleBytes: [], maxDrainSteps: limit) {
+                let task = Task {
+                    await withCheckedContinuation { continuation in
+                        resume.withLock { $0 = continuation }
+                        parked.continuation.yield()
+                        parked.continuation.finish()
+                    }
+                }
+                child.withLock { $0 = task }
+                // Leave the child suspended when the body returns.
+                var iterator = parked.stream.makeAsyncIterator()
+                await iterator.next()
+                bodyReturned.withLock { $0 = true }
+            }
+        }
+
+        #expect(bodyReturned.withLock { $0 })
+        if case .drainStepLimitExceeded(let actual) = error {
+            #expect(actual == limit)
+        }
+
+        try #require(resume.withLock { $0 }).resume()
+        let childTask = try #require(child.withLock { $0 })
+        await childTask.value
+    }
+
+    @TaskLocal private static var callerValue: Int?
+
+    @Test("A managed detached task stays in the session across suspension")
+    func joinsDetachedTask() async throws {
+        typealias Observation = (initialSession: Int64, resumedSession: Int64, callerValue: Int?)
+        let session = OSAllocatedUnfairLock(initialState: Int64(-1))
+        let child = OSAllocatedUnfairLock<Task<Observation, Never>?>(initialState: nil)
+        let finished = OSAllocatedUnfairLock(initialState: false)
+
+        try await Self.$callerValue.withValue(42) {
+            try await ScheduleController.run(scheduleBytes: []) {
+                session.withLock { $0 = schedule_tls_get_session() }
+                let task = ScheduleController.detached {
+                    let initialSession = schedule_tls_get_session()
+                    await withCheckedContinuation { continuation in
+                        // The session dispatches this job after the detached task suspends.
+                        _ = Task {
+                            DispatchQueue.global().async { continuation.resume() }
+                        }
+                    }
+                    finished.withLock { $0 = true }
+                    return (initialSession: initialSession, resumedSession: schedule_tls_get_session(), callerValue: Self.callerValue)
+                }
+                child.withLock { $0 = task }
+            }
+        }
+
+        #expect(finished.withLock { $0 })
+        let task = try #require(child.withLock { $0 })
+        let observation = await task.value
+        let sessionID = session.withLock { $0 }
+        #expect(observation.initialSession == sessionID)
+        #expect(observation.resumedSession == sessionID)
+        #expect(observation.callerValue == nil)
+    }
+
+    @Test("A managed detached task returns its error through its handle")
+    func detachedTaskThrowsThroughHandle() async throws {
+        let child = OSAllocatedUnfairLock<Task<Void, any Error>?>(initialState: nil)
+        let dispatched = OSAllocatedUnfairLock(initialState: false)
+
+        try await ScheduleController.run(scheduleBytes: []) {
+            let sessionID = schedule_tls_get_session()
+            let task = ScheduleController.detached {
+                dispatched.withLock { $0 = schedule_tls_get_session() == sessionID }
+                throw BodyFailure()
+            }
+            child.withLock { $0 = task }
+        }
+
+        let task = try #require(child.withLock { $0 })
+        await #expect(throws: BodyFailure.self) { try await task.value }
+        #expect(dispatched.withLock { $0 })
     }
 
     private final class SessionForwardingExecutor: TaskExecutor {
