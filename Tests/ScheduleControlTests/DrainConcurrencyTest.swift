@@ -85,6 +85,31 @@ struct DrainConcurrencyTest {
         #expect(waitForSignal(resumed))
     }
 
+    @Test("Cancelling the caller stops an unfinished scheduled test")
+    func callerCancelsUnfinishedSchedule() async {
+        let handles = AsyncStream<Task<Void, any Error>>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let bodyCancelled = DispatchSemaphore(value: 0)
+        let run: Task<Void, any Error> = Task {
+            var iterator = handles.stream.makeAsyncIterator()
+            let owner = try #require(await iterator.next())
+            try await ScheduleController.run(scheduleBytes: [], maxDrainSteps: 8) {
+                // Request cancellation before this dispatch returns to the drain.
+                owner.cancel()
+                do {
+                    try await Task.sleep(for: .seconds(10))
+                } catch is CancellationError {
+                    bodyCancelled.signal()
+                    throw CancellationError()
+                }
+            }
+        }
+        handles.continuation.yield(run)
+        handles.continuation.finish()
+
+        await #expect(throws: CancellationError.self) { try await run.value }
+        #expect(waitForSignal(bodyCancelled))
+    }
+
     @Test("Session teardown forwards jobs still in its queue")
     func teardownForwardsPendingJobs() async throws {
         let finished = DispatchSemaphore(value: 0)
