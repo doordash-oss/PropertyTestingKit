@@ -448,21 +448,10 @@ private func runEngines<each Input: Codable & Sendable>(
         var allResults: [FuzzResult<repeat each Input>] = []
         for await result in group {
             allResults.append(result)
-            // End the run as soon as an engine emits a campaign-scoped stop
-            // (`StopScope.campaign`) — e.g. `stopOnFirstFailure` on the first
-            // counterexample. Cancel the siblings instead of waiting out the
-            // slowest engine's full budget; the engine loop honors
-            // `Task.isCancelled`, so they wind down promptly.
-            //
-            // Scope is the single source of truth: a failure on its own does NOT
-            // cancel siblings (a plugin must ask for it via `.campaign`), and
-            // per-engine stops (`StopScope.engine`: coverage plateau, drained
-            // replay queue, …) leave the siblings running. No failures are lost
-            // either way — every returned engine's failures are aggregated by
-            // `mergeResults`.
+            // Signal cancellation promptly and keep draining the group. Even a
+            // canceled engine can return failures and other data from its run.
             if result.campaignStopRequested {
                 group.cancelAll()
-                break
             }
         }
         return allResults
@@ -503,10 +492,10 @@ private func mergeResults<each Input: Codable & Sendable>(
     let totalGenerations = results.reduce(0) { $0 + $1.stats.generations }
     let maxDuration = results.map { $0.stats.duration }.max() ?? 0
 
-    // Determine stop reason - use timeLimit if any engine hit it
-    let stopReason: FuzzStats.StopReason = results.contains { $0.stats.stopReason == .timeLimit }
-        ? .timeLimit
-        : (results.first?.stats.stopReason ?? .timeLimit)
+    // A canceled engine can report timeLimit as its default stop reason.
+    let campaignStop = results.first { $0.campaignStopRequested }
+    let stopReason: FuzzStats.StopReason = campaignStop?.stats.stopReason
+        ?? (results.contains { $0.stats.stopReason == .timeLimit } ? .timeLimit : first.stats.stopReason)
 
     // Check if any was a regression run
     let wasRegression = results.contains { $0.wasRegression }
@@ -529,7 +518,8 @@ private func mergeResults<each Input: Codable & Sendable>(
         corpus: mergedCorpus,
         failures: allFailures,
         stats: mergedStats,
-        wasRegression: wasRegression
+        wasRegression: wasRegression,
+        campaignStopRequested: campaignStop != nil
     )
 }
 
