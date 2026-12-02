@@ -186,15 +186,11 @@ func fuzzInternal<each Input: Codable & Sendable>(
     @Dependency(\.environment) var environment
     @Dependency(\.coverageCounters) var coverageCounters
 
-    // Every strategy decision is judgement over a coverage snapshot, so an
-    // uninstrumented binary can only ever build empty corpora. Fail loudly at
-    // campaign start instead of silently fuzzing to no effect. (Replay paths
-    // stay exempt: they judge against loaded snapshots and run fine without
-    // instrumentation.)
-    func requireCoverage() throws {
-        guard coverageCounters.isAvailable() else {
-            throw FuzzError.coverageUnavailable
-        }
+    let mode = CorpusPersistence.resolveForFuzz(callSite: persistence)
+    // Exploration needs coverage to build a corpus. Forced replay uses saved inputs
+    // and can run without instrumentation.
+    if case .fuzz = mode, !coverageCounters.isAvailable() {
+        throw FuzzError.coverageUnavailable
     }
 
     let testFilePath = String(describing: filePath)
@@ -209,10 +205,7 @@ func fuzzInternal<each Input: Codable & Sendable>(
     // the schedule bytes become input element 0, generated/mutated/stored/persisted
     // by the same coordinator machinery as user inputs; the `ScheduleController.run`
     // wrapping is driven by the element-0 extractor inside `makeScheduledRun`.
-    // The call-site `persistence` is used directly (the suite-level env override does
-    // not apply to scheduled runs).
     if scheduleFuzzing {
-        try requireCoverage()
         // Strategies are pack-agnostic (pure judgement over coverage), so the
         // user's strategy — built-in or custom — passes straight into the
         // extended-pack run; its single engine builds from the same makeEngine.
@@ -220,7 +213,7 @@ func fuzzInternal<each Input: Codable & Sendable>(
             mutators: (repeat each mutators),
             seeds: seeds,
             corpusDir: corpusDir,
-            persistence: persistence,
+            mode: mode,
             duration: duration,
             verbose: verbose,
             coverageStrategy: coverageStrategy,
@@ -239,9 +232,8 @@ func fuzzInternal<each Input: Codable & Sendable>(
     // lives in the coordinator. fuzzInternal resolves the suite-level env override and
     // routes to the fuzz or (env-forced) replay path, then reports failures.
     let result: FuzzResult<repeat each Input>
-    switch CorpusPersistence.resolveForFuzz(callSite: persistence) {
+    switch mode {
     case .fuzz(let resolved):
-        try requireCoverage()
         result = await runFuzz(
             mutators: (repeat each mutators),
             userSeeds: seeds,

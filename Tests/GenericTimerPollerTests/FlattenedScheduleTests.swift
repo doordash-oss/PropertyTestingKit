@@ -125,11 +125,13 @@ struct FlattenedScheduleTests {
         #expect(restored.input.1 == nil)
     }
 
-    @Test func replaysAnExistingMixedScheduleCorpus() async throws {
+    @Test(arguments: [false, true])
+    func replaysAnExistingMixedScheduleCorpus(useOverride: Bool) async throws {
         let saved = Data(#"[[[9,8,7],42,"saved"]]"#.utf8)
         let seen = SyncBox<[(Int, String)]>([])
 
         let result = try await withDependencies {
+            $0.environment = EnvironmentClient(environment: { useOverride ? ["FUZZ_CORPUS_MODE": "auto"] : [:] })
             $0.corpusPersistence = CorpusPersistenceClient(
                 save: { _, _ in Issue.record("Replay must not write the corpus") },
                 load: { _ in saved },
@@ -137,7 +139,11 @@ struct FlattenedScheduleTests {
                 delete: { _ in Issue.record("Replay must not delete the corpus") }
             )
         } operation: {
-            try await fuzz(duration: .seconds(10), scheduleFuzzing: true) { (number: Int, text: String) in
+            try await fuzz(
+                duration: .seconds(10),
+                persistence: useOverride ? .replace : .auto,
+                scheduleFuzzing: true
+            ) { (number: Int, text: String) in
                 seen.update { $0.append((number, text)) }
             }
         }
@@ -147,6 +153,75 @@ struct FlattenedScheduleTests {
         #expect(seen.value.first?.0 == 42)
         #expect(seen.value.first?.1 == "saved")
         #expect(result.corpus.entries.first?.scheduleBytes == [9, 8, 7])
+    }
+
+    @Test(arguments: [true, false])
+    func regressionOnlyOverridesScheduledReplacement(coverageAvailable: Bool) async throws {
+        let saved = Data(#"[[[9,8,7],42,"saved"]]"#.utf8)
+        let seen = SyncBox<[(number: Int, text: String, controlled: Bool)]>([])
+        let operations = SyncBox<[String]>([])
+
+        let result = try await withDependencies {
+            $0.environment = EnvironmentClient(environment: { ["FUZZ_CORPUS_MODE": "regressiononly"] })
+            $0.coverageCounters.isAvailable = { coverageAvailable }
+            $0.corpusPersistence = CorpusPersistenceClient(
+                save: { _, _ in operations.update { $0.append("save") } },
+                load: { _ in
+                    operations.update { $0.append("load") }
+                    return saved
+                },
+                exists: { _ in true },
+                delete: { _ in operations.update { $0.append("delete") } }
+            )
+        } operation: {
+            try await fuzz(
+                seeds: [(7, "fresh")],
+                duration: .seconds(1),
+                persistence: .replace,
+                scheduleFuzzing: true
+            ) { (number: Int, text: String) in
+                let controlled = SessionTag.id != nil
+                seen.update { $0.append((number, text, controlled)) }
+            }
+        }
+
+        #expect(operations.value == ["load"])
+        #expect(result.wasRegression)
+        #expect(result.stats.totalInputs == 1)
+        #expect(result.stats.generations == 0)
+        #expect(result.stats.mutations == 0)
+        #expect(result.corpus.entries.first?.scheduleBytes == [9, 8, 7])
+        #expect(seen.value.count == 1)
+        #expect(seen.value.first?.number == 42)
+        #expect(seen.value.first?.text == "saved")
+        #expect(seen.value.first?.controlled == true)
+    }
+
+    @Test(arguments: [nil, "invalid JSON", "[]"] as [String?])
+    func scheduledRegressionOnlyDoesNoWorkWithoutUsableInputs(contents: String?) async throws {
+        let result = try await withDependencies {
+            $0.environment = EnvironmentClient(environment: { ["FUZZ_CORPUS_MODE": "regressiononly"] })
+            $0.coverageCounters.isAvailable = { false }
+            $0.corpusPersistence = CorpusPersistenceClient(
+                save: { _, _ in Issue.record("Replay must not write the corpus") },
+                load: { _ in Data(try #require(contents).utf8) },
+                exists: { _ in contents != nil },
+                delete: { _ in Issue.record("Replay must not delete the corpus") }
+            )
+        } operation: {
+            try await fuzz(
+                seeds: [7],
+                duration: .seconds(1),
+                persistence: .replace,
+                scheduleFuzzing: true
+            ) { (_: Int) in
+                Issue.record("Replay must not run a fresh input")
+            }
+        }
+
+        #expect(result.wasRegression)
+        #expect(result.corpus.entries.isEmpty)
+        #expect(result.stats.totalInputs == 0)
     }
 
     /// Integration smoke: a scheduled fuzz over a multi-element pack `(Int, String)`

@@ -218,7 +218,7 @@ a plugin that would explore or mutate the corpus.
 
 **Suite-level control via environment:**
 
-Users may want to run background fuzzing campaigns outside of the standard CI loop uising `FUZZ_CORPUS_MODE=refuzzextend`. This allows a balance to be struck between fast deterministic test runs and thorough testing. 
+`FUZZ_CORPUS_MODE` overrides the `persistence` argument for both plain and schedule-controlled fuzzing. Use `refuzzextend` for longer campaigns outside the standard CI run.
 
 ```bash
 # Re-fuzz all tests, replacing existing corpora
