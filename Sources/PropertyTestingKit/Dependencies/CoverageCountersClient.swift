@@ -52,6 +52,10 @@ struct CoverageCountersClient: Sendable {
     /// This is a cheap memset operation - use between iterations instead of end+begin.
     var resetCoverage: @Sendable (SanCovCounters.MeasurementContext) -> Void
 
+    /// Open and close the handle inherited by this input's child tasks.
+    var beginInput: @Sendable (SanCovCounters.MeasurementContext) -> UInt
+    var endInput: @Sendable (SanCovCounters.MeasurementContext) -> Void
+
     /// Get covered indices using a specific measurement context.
     /// This bypasses TLS lookup, providing O(1) performance even after task hops.
     var snapshotCoveredArraysWithContext: @Sendable (SanCovCounters.MeasurementContext) throws -> SparseCoverage
@@ -71,6 +75,8 @@ struct CoverageCountersClient: Sendable {
         resetCoverage: @escaping @Sendable (SanCovCounters.MeasurementContext) -> Void = unimplemented(
             "resetCoverage"
         ),
+        beginInput: @escaping @Sendable (SanCovCounters.MeasurementContext) -> UInt = { _ in 0 },
+        endInput: @escaping @Sendable (SanCovCounters.MeasurementContext) -> Void = { _ in },
         snapshotCoveredArraysWithContext: @escaping @Sendable (SanCovCounters.MeasurementContext) throws -> SparseCoverage = unimplemented(
             "snapshotCoveredArraysWithContext",
             placeholder: SparseCoverage()
@@ -80,6 +86,8 @@ struct CoverageCountersClient: Sendable {
         self.beginMeasurement = beginMeasurement
         self.endMeasurement = endMeasurement
         self.resetCoverage = resetCoverage
+        self.beginInput = beginInput
+        self.endInput = endInput
         self.snapshotCoveredArraysWithContext = snapshotCoveredArraysWithContext
     }
 }
@@ -92,6 +100,8 @@ extension CoverageCountersClient: DependencyKey {
         beginMeasurement: { SanCovCounters.beginMeasurement() },
         endMeasurement: { SanCovCounters.endMeasurement($0) },
         resetCoverage: { SanCovCounters.resetCoverage($0) },
+        beginInput: { SanCovCounters.beginInput($0) },
+        endInput: { SanCovCounters.endInput($0) },
         snapshotCoveredArraysWithContext: { try SanCovCounters.snapshotCoveredArrays(with: $0) }
     )
 

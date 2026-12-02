@@ -14,26 +14,9 @@
 
 //  Regression test for ABA cross-measurement coverage pollution (#53/#56).
 //
-//  Observed in the full parallel suite: a fresh measurement context saw foreign
-//  instrumented guard indices recorded into it (e.g. CountingEdgeHookTests'
-//  `firstHitRecordsIndex` seeing covered_count grow past the 2 edges it fired,
-//  with consecutive foreign guards like 2898/2899/2900 leaking in). Root cause:
-//  coverage inheritance stored the RAW POINTER of the measurement context in a
-//  task-local. A straggler task that captured that pointer can outlive the
-//  measurement; after the context is freed the allocator can hand the SAME
-//  address to an unrelated new measurement. The straggler's stale pointer then
-//  aliases the new context, the liveness gate says "live" (it is — but it's the
-//  WRONG context), and the straggler's edges pollute the new measurement.
-//
-//  The fix replaces the raw pointer with a generation-tagged handle: a recycled
-//  address carries a new generation, so a stale handle no longer matches.
-//
-//  This test reproduces the recycled-address condition deterministically WITHOUT
-//  relying on the allocator: it mints a "stale" handle that has the SAME pointer
-//  as a live context B but a DIFFERENT generation — exactly the bit pattern a
-//  straggler holds after B reused an old context's address. A child task fires
-//  edges under that stale handle. Pre-fix, those edges route into B (pollution);
-//  post-fix, the generation check rejects the stale handle and B is untouched.
+// A task can keep an inheritance handle after a measurement ends. The old
+// implementation used a context address, which the allocator can reuse. An
+// opaque handle stays distinct from the handle of every later measurement.
 
 import Testing
 import SanCovHooks
@@ -58,40 +41,24 @@ private func blackholeAbaHandle<T>(_ value: T) { withUnsafePointer(to: value) { 
 @Suite("ABA inheritance handle", .serialized, .timeLimit(.minutes(1)))
 struct ABAInheritanceHandleTests {
 
-    // Handle layout mirrors sancov_inheritance_handle: high 16 bits = generation,
-    // low 48 bits = context pointer.
-    private static let ptrBits: UInt = 48
-    private static let ptrMask: UInt = (1 << 48) - 1
+    @Test("A retired inheritance handle does not pollute a new context")
+    func retiredHandleDoesNotPollute() async {
+        let previous = SanCovCounters.beginMeasurement()
+        let staleHandle = previous.inheritanceHandle
+        SanCovCounters.endMeasurement(previous)
 
-    /// A handle whose pointer is a live context but whose generation tag is
-    /// stale must NOT route edges into that context. This is the exact condition
-    /// produced when a context's heap address is recycled by a later, unrelated
-    /// measurement while a straggler still holds the old handle.
-    @Test("Stale-generation handle aliasing a live context does not pollute it")
-    func staleGenerationHandleDoesNotPollute() async {
-        // Live context B (registered, has a real generation tag).
         let ctxB = SanCovCounters.beginMeasurement()
         defer { SanCovCounters.endMeasurement(ctxB) }
-
-        let realHandle = ctxB.inheritanceHandle
-        let pointerPart = realHandle & Self.ptrMask
-        let realGen = realHandle >> Self.ptrBits
-
-        // Forge a handle with B's pointer but a DIFFERENT generation — what a
-        // straggler holds after B recycled some earlier context's address.
-        let staleGen = (realGen &+ 1) & 0xFFFF
-        let staleHandle = (staleGen << Self.ptrBits) | pointerPart
-        #expect(staleHandle != realHandle, "forged handle must differ from the live one")
+        #expect(ctxB.inheritanceHandle != staleHandle)
 
         // Stop THIS task from self-routing into B via the per-task registry, so
-        // the only path that could reach B is the inheritance handle. B stays
-        // live and active for the liveness/generation gate.
+        // the only path that could reach B is the inheritance handle. B stays registered under its new handle.
         sancov_remove_task_measurement_for_testing()
 
         let countBefore = sancov_get_covered_count_with_context(ctxB.rawContext)
 
         // Fire instrumented edges from a child task inheriting the stale handle,
-        // exactly like a straggler spawned inside a (now-recycled) fuzz iteration.
+        // as a task can after its original measurement ends.
         await CoverageInheritance.$context.withValue(staleHandle) {
             CoverageInheritance.captureKeyIfNeeded(contextBits: staleHandle)
             let child = Task {
@@ -104,17 +71,11 @@ struct ABAInheritanceHandleTests {
 
         let countAfter = sancov_get_covered_count_with_context(ctxB.rawContext)
 
-        // Context-local, pollution-immune signal: B fired no edges of its own, so
-        // a correct router (generation-checked) leaves its covered_count at the
-        // baseline. Pre-fix the stale handle's edges route into B → count grows.
-        #expect(countAfter == countBefore,
-                "stale-generation handle polluted live context B; covered_count before=\(countBefore) after=\(countAfter)")
+        #expect(countAfter == countBefore)
     }
 
-    /// Sanity: a handle with the CORRECT generation still routes (guards against
-    /// the fix over-rejecting and silently dropping legitimate inherited edges).
-    @Test("Correct-generation handle still routes inherited edges")
-    func correctGenerationHandleStillRoutes() async {
+    @Test("A live inheritance handle still routes inherited edges")
+    func liveHandleStillRoutes() async {
         let ctxB = SanCovCounters.beginMeasurement()
         defer { SanCovCounters.endMeasurement(ctxB) }
 
@@ -135,6 +96,21 @@ struct ABAInheritanceHandleTests {
 
         let countAfter = sancov_get_covered_count_with_context(ctxB.rawContext)
         #expect(countAfter > countBefore,
-                "correct-generation handle must still route inherited edges; before=\(countBefore) after=\(countAfter)")
+                "a live inheritance handle must still route inherited edges; before=\(countBefore) after=\(countAfter)")
+    }
+
+    @Test("An input handle rollover reserves a fresh identity")
+    func inputHandleRolloverDoesNotReuseIdentity() {
+        let context = SanCovCounters.beginMeasurement()
+        defer { SanCovCounters.endMeasurement(context) }
+        let expired = context.inheritanceHandle
+
+        // Reach the rollover without running four billion inputs.
+        context.rawContext.pointee.last_inheritance_handle |= UInt64(UInt32.max)
+        let fresh = SanCovCounters.beginInput(context)
+        #expect(fresh >> 32 != expired >> 32)
+        #expect(context.inheritanceHandle == fresh)
+        SanCovCounters.endInput(context)
+        #expect(context.inheritanceHandle == 0)
     }
 }

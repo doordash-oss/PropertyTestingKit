@@ -48,9 +48,8 @@ public struct CoverageVerdict {
 ///
 /// Owns the full per-engine measurement lifecycle, so the engine never names
 /// coverage to run it: `setUp` allocates the SanCov measurement context and
-/// attaches the strategy's edge observer, `withCampaignScope` installs the
-/// coverage-inheritance task-local for the loop's lifetime (so edges recorded
-/// by child tasks are attributed to this engine), `reset` clears the counters
+/// attaches the strategy's edge observer, `withExecutionScope` gives each test
+/// its own inheritance handle, `reset` clears the counters
 /// between executions, `makeView` runs the strategy's judgement, and `tearDown`
 /// frees the context. It performs no input storage — retaining an interesting
 /// input is the engine's job, gated on the scheduler consuming this verdict.
@@ -90,6 +89,12 @@ final class CoverageProbe: InstrumentationProbe {
         let ctx = client.beginMeasurement()
         context = ctx
         evaluator.setup?(ctx)
+        let handle = ctx.inheritanceHandle
+        if handle != 0 {
+            CoverageInheritance.$context.withValue(handle) {
+                CoverageInheritance.captureKeyIfNeeded(contextBits: handle)
+            }
+        }
     }
 
     func tearDown() {
@@ -99,19 +104,14 @@ final class CoverageProbe: InstrumentationProbe {
         context = nil
     }
 
-    func withCampaignScope(_ body: () async throws -> Void) async rethrows {
+    func withExecutionScope(_ body: () async throws -> Void) async rethrows {
         guard let context else {
             try await body()
             return
         }
-        // Edges recorded by child tasks (TaskGroup.addTask / Task {}) spawned
-        // inside the test body are attributed to this engine's context via the
-        // inheritance task-local, set once for the whole loop.
-        let bits = context.inheritanceHandle
-        try await CoverageInheritance.$context.withValue(bits) {
-            CoverageInheritance.captureKeyIfNeeded(contextBits: bits)
-            try await body()
-        }
+        let handle = client.beginInput(context)
+        defer { client.endInput(context) }
+        try await CoverageInheritance.$context.withValue(handle, operation: body)
     }
 
     func reset() {

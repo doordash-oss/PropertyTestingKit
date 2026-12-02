@@ -82,11 +82,6 @@ typedef struct {
     /// with stragglers — mixed plain/atomic access is a C11 data race.
     _Atomic size_t covered_count;
     _Atomic int refcount;
-    /// Per-context generation tag, assigned at begin_measurement. Packed into
-    /// the inheritance handle's high bits so a stale task-local handle whose
-    /// raw address was recycled by a later, unrelated context is rejected
-    /// (closes ABA cross-measurement contamination). See sancov_inheritance_handle.
-    uint16_t generation;
     /// Ring buffer of covered edge indices, appended on first-hit.
     /// Enables O(covered_edges) hash/snapshot instead of O(total_edges) scan.
     uint32_t* covered_indices;
@@ -118,6 +113,10 @@ typedef struct {
     uintptr_t recorder_release_bits;
     /// Serializes edge recording and observer callbacks with reset and judgment.
     pthread_mutex_t recorder_mutex;
+    /// The owning task advances this handle under the recorder lock.
+    uint64_t last_inheritance_handle;
+    _Atomic uint64_t inheritance_handle;
+    _Atomic bool tracks_input_handles;
 } SanCovMeasurementContext;
 
 /// Begin a measurement context for coverage isolation.
@@ -188,14 +187,13 @@ static inline void* sancov_context_get_recorder_data(SanCovMeasurementContext* c
     return __atomic_load_n(&context->recorder_data, __ATOMIC_ACQUIRE);
 }
 
-/// The coverage-inheritance handle for a measurement context: a 64-bit value
-/// that packs the context's generation tag (high 16 bits) with its pointer
-/// (low 48 bits). Store THIS in the `CoverageInheritance.context` task-local
-/// (never the raw pointer): routing decodes the pointer to find the context and
-/// verifies the generation, so a stale handle whose address was recycled by a
-/// later context no longer aliases it. Aborts if the context pointer does not
-/// fit in 48 bits (unexpected on the supported arm64/x86_64 targets).
+/// Return the opaque handle for this context's current inheritance scope.
 uint64_t sancov_inheritance_handle(SanCovMeasurementContext* context);
+
+/// Start a new inheritance scope and return its handle. The caller owns the
+/// measurement and must close the scope before it resets or ends that measurement.
+uint64_t sancov_begin_coverage_input(SanCovMeasurementContext* context);
+void sancov_end_coverage_input(SanCovMeasurementContext* context);
 
 /// Get the number of covered edges for a measurement context (O(1)).
 size_t sancov_get_covered_count_with_context(SanCovMeasurementContext* context);

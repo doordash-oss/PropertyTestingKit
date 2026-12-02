@@ -260,16 +260,18 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
                         // recorded/generated schedule so task interleaving is controlled.
                         // Coverage attribution for schedule-controlled child tasks
                         // rides the inheritance task-local installed by the coverage
-                        // probe's campaign scope, so the engine forwards no
+                        // probe's execution scope, so the engine forwards no
                         // coverage-specific context here.
-                        if let bytes = currentScheduleBytes {
-                            try await ScheduleController.run(
-                                scheduleBytes: bytes
-                            ) {
+                        try await withProbeExecutionScopes(probes[...]) {
+                            if let bytes = currentScheduleBytes {
+                                try await ScheduleController.run(
+                                    scheduleBytes: bytes
+                                ) {
+                                    try await testWithIssueCapture((repeat each input))
+                                }
+                            } else {
                                 try await testWithIssueCapture((repeat each input))
                             }
-                        } else {
-                            try await testWithIssueCapture((repeat each input))
                         }
                     } catch is CancellationError {
                         // The input did not produce a result. Leave it out of the counts.
@@ -397,6 +399,19 @@ final class FuzzStateMachine<each Input: Codable & Sendable>: @unchecked Sendabl
         }
         await first.withCampaignScope {
             await self.withProbeCampaignScopes(probes.dropFirst(), body)
+        }
+    }
+
+    private func withProbeExecutionScopes(
+        _ probes: ArraySlice<any InstrumentationProbe>,
+        _ body: () async throws -> Void
+    ) async rethrows {
+        guard let first = probes.first else {
+            try await body()
+            return
+        }
+        try await first.withExecutionScope {
+            try await self.withProbeExecutionScopes(probes.dropFirst(), body)
         }
     }
 

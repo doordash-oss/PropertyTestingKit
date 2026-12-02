@@ -87,15 +87,17 @@ public protocol InstrumentationProbe: AnyObject {
 
     /// Wrap the whole fuzzing campaign (the engine's loop). The default runs
     /// `body` directly; a probe overrides this to establish a scope that must
-    /// span every iteration — e.g. coverage installs a task-local so edges
-    /// recorded by child tasks spawned inside the test body are attributed to
-    /// this engine's measurement context. The engine nests the scopes of all
-    /// installed probes around the loop.
+    /// span every iteration. The engine nests the scopes of all installed
+    /// probes around the loop.
     ///
     /// Declared as a requirement (not just an extension) so the override
     /// dispatches dynamically when the engine holds the probe as `any
     /// InstrumentationProbe`.
     func withCampaignScope(_ body: () async throws -> Void) async rethrows
+
+    /// Wrap one test execution. A probe can give its child tasks a handle that
+    /// expires when this execution finishes.
+    func withExecutionScope(_ body: () async throws -> Void) async rethrows
 
     /// Tear down native instrumentation. Called once after the loop ends,
     /// after `withCampaignScope` returns. The mirror of `setUp`.
@@ -119,6 +121,9 @@ extension InstrumentationProbe {
     public func reset() {}
     public func tearDown() {}
     public func withCampaignScope(_ body: () async throws -> Void) async rethrows {
+        try await body()
+    }
+    public func withExecutionScope(_ body: () async throws -> Void) async rethrows {
         try await body()
     }
     public func contributeCampaignSummary(to context: inout RawExecutionContext) {}

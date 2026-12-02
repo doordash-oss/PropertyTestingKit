@@ -1,17 +1,17 @@
 # Coverage context lifetime model
 
-A child task can keep a coverage handle after the parent ends the measurement. This model checks reference ownership and routing during that overlap. It starts with one active context, one child with an inherited handle, and an empty thread cache. The parent can replace the context at the same address with a different generation tag.
+A child task can keep a coverage handle after the parent ends the measurement. This model checks reference ownership and routing during that overlap. It starts with one active context, one child with an inherited handle, and an empty thread cache. The parent can replace the context at the same address with a different handle. The model represents that identity as a generation tag.
 
 ## Model and implementation
 
 | Model action | C behavior |
 | --- | --- |
-| `Unregister`, `InvalidateAfterUnregister` | Remove the context under the registry write lock. Increment the cache epoch after releasing the lock. [Registry removal](../../Sources/SanCovHooks/SanCovHooks.c#L482) |
-| `ReleaseOwner` | End the measurement and drop the owner's reference. The context stays allocated while the child lookup or cache holds a reference. [Teardown](../../Sources/SanCovHooks/SanCovHooks.c#L947) |
-| `AllocateReplacement`, `RegisterReplacement`, `InvalidateAfterRegister` | Allocate a new context at the same address. Add it to the registry and then increment the epoch. [Context setup](../../Sources/SanCovHooks/SanCovHooks.c#L780) · [Registry insertion](../../Sources/SanCovHooks/SanCovHooks.c#L466) |
-| `BeginLookup`, `UseCachedRoute` | Read the epoch at the start of a lookup. Use the saved route for the same task when the cache epoch matches. [Cache fast path](../../Sources/SanCovHooks/SanCovHooks.c#L1151) |
-| `CheckRegistration`, `ResolveRetainedContext` | Check membership and take a temporary reference under one read lock. Check the generation while the reference protects the context. Then install the new cache reference or fall back, and release the temporary reference. [Lookup and retain](../../Sources/SanCovHooks/SanCovHooks.c#L689) · [Cache update](../../Sources/SanCovHooks/SanCovHooks.c#L1237) |
-| `DropCache` | Release the cache reference when the worker moves to other work and drops its saved route. [Thread-local reference update](../../Sources/SanCovHooks/SanCovHooks.c#L679) |
+| `Unregister`, `InvalidateAfterUnregister` | Remove the context under the registry write lock. Increment the cache epoch after releasing the lock. [Registry removal](../../Sources/SanCovHooks/SanCovHooks.c#L417) |
+| `ReleaseOwner` | End the measurement and drop the owner's reference. The context stays allocated while the child lookup or cache holds a reference. [Teardown](../../Sources/SanCovHooks/SanCovHooks.c#L868) |
+| `AllocateReplacement`, `RegisterReplacement`, `InvalidateAfterRegister` | Allocate a new context at the same address. Add it to the registry and then increment the epoch. [Context setup](../../Sources/SanCovHooks/SanCovHooks.c#L679) · [Registry insertion](../../Sources/SanCovHooks/SanCovHooks.c#L404) |
+| `BeginLookup`, `UseCachedRoute` | Read the epoch at the start of a lookup. Use the saved route for the same task when the cache epoch matches. [Cache fast path](../../Sources/SanCovHooks/SanCovHooks.c#L1058) |
+| `CheckRegistration`, `ResolveRetainedContext` | Look up the exact handle and take a temporary reference under one read lock. The model allows this identity check to occur after the retain. Install the cache reference or fall back, then release the temporary reference. [Lookup and retain](../../Sources/SanCovHooks/SanCovHooks.c#L624) · [Cache update](../../Sources/SanCovHooks/SanCovHooks.c#L1163) |
+| `DropCache` | Release the cache reference when the worker moves to other work and drops its saved route. [Thread-local reference update](../../Sources/SanCovHooks/SanCovHooks.c#L613) |
 
 ## Run TLC
 
@@ -45,4 +45,4 @@ The existing Swift tests check the [teardown race](../../Tests/PropertyTestingKi
 
 ## Scope
 
-The model takes the child's inherited handle as input. It leaves out Swift task-local storage internals, task ID reuse, explicit schedule-control targets, observer reentry, and allocator details. Two distinct generations represent two allocations. Generation wraparound and C memory ordering are outside the model. The epoch snapshot reflects the completed parent actions in the modeled order. TLC checks safety and deadlock in this instance. The model sets no fairness or progress requirement.
+The model takes the child's inherited handle as input. It leaves out Swift task-local storage internals, task ID reuse, explicit schedule-control targets, observer reentry, and allocator details. Two distinct generations represent two allocations. Handle allocation and C memory ordering are outside the model. The [input coverage model](../InputCoverage/README.md) checks what happens when one measurement stays alive across an input change. The epoch snapshot reflects the completed parent actions in the modeled order. TLC checks safety and deadlock in this instance. The model sets no fairness or progress requirement.

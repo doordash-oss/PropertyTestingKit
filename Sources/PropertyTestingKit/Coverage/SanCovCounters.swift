@@ -73,7 +73,7 @@ import MachO
 /// ```
 /// Task-local tag for coverage inheritance. When set, child tasks created
 /// via TaskGroup.addTask or Task {} inherit the parent's measurement context.
-/// The value is the raw pointer bits of the SanCovMeasurementContext.
+/// The value is an opaque handle registered by the current coverage scope.
 enum CoverageInheritance {
     @TaskLocal static var context: UInt = 0
 
@@ -179,12 +179,7 @@ extension SanCovCounters {
             self.rawContext = raw
         }
 
-        /// The value to store in the `CoverageInheritance.context` task-local so
-        /// child tasks inherit this measurement. This is a generation-tagged
-        /// handle (NOT the raw pointer): routing decodes it to find the context
-        /// and verifies the generation, so a stale handle whose address was
-        /// recycled by a later, unrelated measurement is rejected rather than
-        /// silently polluting that measurement (ABA, review #53/#56).
+        /// The handle stored in the coverage-inheritance task-local.
         var inheritanceHandle: UInt {
             UInt(sancov_inheritance_handle(rawContext))
         }
@@ -232,6 +227,14 @@ extension SanCovCounters {
     /// - Parameter context: The measurement context to reset.
     static func resetCoverage(_ context: MeasurementContext) {
         sancov_reset_coverage(context.rawContext)
+    }
+
+    static func beginInput(_ context: MeasurementContext) -> UInt {
+        UInt(sancov_begin_coverage_input(context.rawContext))
+    }
+
+    static func endInput(_ context: MeasurementContext) {
+        sancov_end_coverage_input(context.rawContext)
     }
 
     // MARK: - Context-Aware API
