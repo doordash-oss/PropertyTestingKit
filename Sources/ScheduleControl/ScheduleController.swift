@@ -25,7 +25,8 @@ final class SessionState: @unchecked Sendable {
     /// dispatched job can be caught by method 3.
     let sid: Int
 
-    let lock = OSAllocatedUnfairLock(initialState: [UnownedJob]())
+    // A nil queue means the session has retired.
+    private let pendingJobs = OSAllocatedUnfairLock<[UnownedJob]?>(initialState: [])
     let jobArrived = DispatchSemaphore(value: 0)
 
     /// Per-session executor. When a job yields during `runSynchronously`,
@@ -50,22 +51,36 @@ final class SessionState: @unchecked Sendable {
         self.sid = sid
     }
 
-    func append(_ job: UnownedJob) {
-        lock.withLock { $0.append(job) }
+    func enqueue(_ job: UnownedJob, fromMethod3: Bool = false) {
+        let queued = pendingJobs.withLock { jobs in
+            guard jobs != nil else { return false }
+            jobs?.append(job)
+            return true
+        }
+        guard queued else {
+            forwardToOriginalExecutor(job)
+            return
+        }
+
+        if fromMethod3 {
+            _method3AppendCount.withLock { $0 += 1 }
+        }
         jobArrived.signal()
     }
 
-    func appendFromMethod3(_ job: UnownedJob) {
-        _method3AppendCount.withLock { $0 += 1 }
-        append(job)
-    }
-
     var count: Int {
-        lock.withLock { $0.count }
+        pendingJobs.withLock { $0?.count ?? 0 }
     }
 
     func remove(at index: Int) -> UnownedJob {
-        lock.withLock { $0.remove(at: index) }
+        pendingJobs.withLock { $0!.remove(at: index) }
+    }
+
+    func close() -> [UnownedJob] {
+        pendingJobs.withLock { jobs in
+            defer { jobs = nil }
+            return jobs ?? []
+        }
     }
 
     /// Run a job segment synchronously on the current thread.
@@ -116,7 +131,7 @@ private final class _SessionExecutor: SerialExecutor {
     }
 
     func enqueue(_ job: consuming ExecutorJob) {
-        session.append(UnownedJob(job))
+        session.enqueue(UnownedJob(job))
     }
 
     func asUnownedSerialExecutor() -> UnownedSerialExecutor {
@@ -129,6 +144,14 @@ private let _sessions = OSAllocatedUnfairLock(initialState: [Int: SessionState](
 
 /// Original enqueue function, captured once from the first hook call.
 private let _original = OSAllocatedUnfairLock<OriginalFn?>(initialState: nil)
+
+private func forwardToOriginalExecutor(_ job: UnownedJob) {
+    // The hook captures the original function before it sends any work to a session.
+    guard let original = _original.withLock({ $0 }) else {
+        preconditionFailure("The schedule hook has not captured the original enqueue function.")
+    }
+    original(job)
+}
 
 /// Task-local key stored as UInt (pointer bits). 0 = not captured.
 private let _sessionKeyBits = OSAllocatedUnfairLock<UInt>(initialState: 0)
@@ -251,12 +274,9 @@ private func readJobKind(_ jobPtr: UnsafeRawPointer) -> Int {
 /// routing decided but before we reached here).
 private func routeToSession(_ sid: Int, _ job: UnownedJob) {
     if let session = _sessions.withLock({ $0[sid] }) {
-        session.append(job)
-        return
-    }
-    // Session not found — use original to avoid dropping the job
-    if let original = _original.withLock({ $0 }) {
-        original(job)
+        session.enqueue(job)
+    } else {
+        forwardToOriginalExecutor(job)
     }
 }
 
@@ -299,15 +319,13 @@ private let _routingHook: HookFn = { job, original in
     if tlsSid >= 0 {
         if counting { RoutingHookCounters.recordMethod3(jobKind: kind) }
         if let session = _sessions.withLock({ $0[Int(tlsSid)] }) {
-            session.appendFromMethod3(job)
+            session.enqueue(job, fromMethod3: true)
             return
         }
         // Stale sid: session gone, pass through. Should be rare under
         // the new TLS-scope policy since dispatch always clears TLS.
         if counting { RoutingHookCounters.recordMethod3StaleSid() }
-        if let original = _original.withLock({ $0 }) {
-            original(job)
-        }
+        forwardToOriginalExecutor(job)
         return
     }
 
@@ -338,14 +356,13 @@ public enum SessionTag {
 
 /// Errors thrown by `ScheduleController.run`.
 public enum ScheduleControlError: Error, CustomStringConvertible {
-    /// The drain loop processed `limit` jobs without the test completing,
-    /// indicating a probable deadlock or runaway enqueue.
+    /// The test did not complete within `limit` dispatches or consecutive idle timeouts.
     case drainStepLimitExceeded(Int)
 
     public var description: String {
         switch self {
         case .drainStepLimitExceeded(let limit):
-            return "Schedule drain loop exceeded \(limit) steps without completing — possible deadlock or runaway enqueue."
+            return "The schedule drain reached its limit of \(limit) dispatches or consecutive idle timeouts."
         }
     }
 }
@@ -392,8 +409,24 @@ public enum ScheduleController {
         coverageContext: UnsafeMutablePointer<SanCovMeasurementContext>? = nil,
         test: @escaping @Sendable () async throws -> Void
     ) async throws {
+        try await run(
+            scheduleBytes: scheduleBytes,
+            coverageContext: coverageContext,
+            maxDrainSteps: maxDrainSteps,
+            test: test
+        )
+    }
+
+    static func run(
+        scheduleBytes: [UInt8],
+        coverageContext: UnsafeMutablePointer<SanCovMeasurementContext>? = nil,
+        maxDrainSteps: Int,
+        test: @escaping @Sendable () async throws -> Void
+    ) async throws {
+        try Task.checkCancellation()
         schedule_tls_init()
         await runABISelfTestOnce()
+        try Task.checkCancellation()
 
         let sessionID = Int.random(in: 1..<Int.max)
 
@@ -445,11 +478,9 @@ public enum ScheduleController {
             // under the scheduler — defeating the single-threaded, byte-driven
             // dispatch order that is the whole point of schedule control. Owning
             // (blocking) the thread for the session's lifetime is what keeps
-            // dispatch deterministic. The semaphore is signalled on every state
-            // change (`append`, completion), so the only non-event wakeups are
-            // the bounded `.now() + 0.1` fallbacks below, which exist purely as a
-            // liveness backstop against a missed signal — not a busy-poll.
-            session.jobArrived.wait()
+            // dispatch deterministic. Enqueue and completion signal the semaphore.
+            // Every idle wait uses the timeout below so the drain can reach its
+            // limit even if no jobs arrive.
 
             var byteIndex = 0
             // Two independent backstops, so a slow-but-live test that idles between
@@ -461,13 +492,15 @@ public enum ScheduleController {
             var idleWaits = 0
 
             while !completion.isCompleted
+                    && !Task.isCancelled
                     && dispatches < maxDrainSteps
                     && idleWaits < maxDrainSteps {
                 let count = session.count
 
                 if count == 0 {
-                    idleWaits += 1
-                    _ = session.jobArrived.wait(timeout: .now() + 0.1)
+                    if session.jobArrived.wait(timeout: .now() + 0.1) == .timedOut {
+                        idleWaits += 1
+                    }
                     continue
                 }
                 idleWaits = 0
@@ -480,25 +513,33 @@ public enum ScheduleController {
                 dispatches += 1
                 let job = session.remove(at: decision.choice)
                 session.dispatch(job)
-                waitForStateChange(session: session, completion: completion)
             }
 
+            // Keep a test result that is visible when the drain stops.
             let drainCompleted = completion.isCompleted
+            let drainCancelled = Task.isCancelled
 
-            _sessions.withLock { sessions in
+            let pending = _sessions.withLock { sessions in
+                // An enqueue can already hold a reference to this session.
+                let pending = session.close()
                 sessions[sessionID] = nil
                 if sessions.isEmpty {
                     // Restore the hook that was installed before the first session
                     // rather than unconditionally clearing it.
                     _hookPtr.ptr.pointee = _savedHook.withLock { $0 }
                 }
+                return pending
             }
 
+            // Release pending jobs after cancellation or coverage collection.
+            defer {
+                for job in pending {
+                    forwardToOriginalExecutor(job)
+                }
+            }
             if !drainCompleted {
-                // The drain loop hit `maxDrainSteps` without the test finishing —
-                // likely a deadlock or runaway enqueue. Cancel the orphaned test
-                // task and surface the failure rather than reporting false success.
                 testTask.cancel()
+                if drainCancelled { throw CancellationError() }
                 throw ScheduleControlError.drainStepLimitExceeded(maxDrainSteps)
             }
 
@@ -513,13 +554,6 @@ public enum ScheduleController {
                 sancov_rebuild_covered_indices_from_map(coverageContext)
             }
 
-        }
-    }
-
-    private static func waitForStateChange(session: SessionState, completion: TestCompletion) {
-        while !completion.isCompleted {
-            if session.count > 0 { return }
-            _ = session.jobArrived.wait(timeout: .now() + 0.1)
         }
     }
 

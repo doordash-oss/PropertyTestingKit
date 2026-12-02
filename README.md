@@ -516,6 +516,7 @@ since the schedule itself now controls ordering; and the default `corpusMutation
 [custom](#coverage-strategies) — apply unchanged: the interleaving is judged by the same
 decision as any other input. The machinery lives in the separate `ScheduleControl` module,
 which `scheduleFuzzing: true` wires into the fuzz loop for you.
+See the [TLA+ models](Models/ScheduleControl/README.md) for session routing and drain progress.
 
 ### Building with Coverage
 
